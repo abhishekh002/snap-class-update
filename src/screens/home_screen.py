@@ -436,8 +436,7 @@ def home_screen():
                 st.rerun()
 
     with st.container(key="home_learning_hub"):
-        hub_copy, hub_action = st.columns([5, 2.4], vertical_alignment="center", gap="large")
-        with hub_copy:
+        with st.container(key="home_hub_copy"):
             st.markdown("""
                 <div class="home-hub-lockup">
                   <div class="home-hub-mark" aria-hidden="true">
@@ -449,35 +448,35 @@ def home_screen():
                   </div>
                   <div class="home-hub-copy-block">
                     <p class="home-hub-kicker">SmartClass AI · Learning studio</p>
-                    <p class="home-hub-title">Study together. Teach with fresh ideas.</p>
-                    <p class="home-hub-copy">Explore topics, plan study time, and build classroom-ready lessons in one welcoming space.</p>
-                    <div class="home-hub-tags"><span>Topic coach</span><span>Study planner</span><span>Lesson ideas</span><span>Class discussion</span></div>
+                    <p class="home-hub-title">Learn with purpose. Teach with confidence.</p>
+                    <p class="home-hub-copy">Ask questions, build study plans, create practice quizzes, and develop classroom-ready lessons with AI.</p>
                   </div>
                 </div>
             """, unsafe_allow_html=True)
-        with hub_action:
-            with st.container(key="home_learning_actions"):
-                open_action, tutorial_action = st.columns(2, gap="small")
-                with open_action:
+        with st.container(key="home_learning_actions"):
+            _, open_action, tutorial_action = st.columns(
+                [5, 1.5, 1.5], vertical_alignment="center", gap="small"
+            )
+            with open_action:
+                if st.button(
+                    "Open AI Studio",
+                    key="home_ai_dashboard_button",
+                    icon=":material/arrow_forward:",
+                    icon_position="right",
+                    type="primary",
+                    width="stretch",
+                ):
+                    open_ai_learning_dialog()
+            with tutorial_action:
+                with st.container(key="home_tutorial_action"):
                     if st.button(
-                        "Open AI Studio",
-                        key="home_ai_dashboard_button",
-                        icon=":material/arrow_forward:",
-                        icon_position="right",
-                        type="primary",
+                        "Watch tutorial",
+                        key="home_tutorial_button",
+                        icon=":material/play_circle:",
+                        type="secondary",
                         width="stretch",
                     ):
-                        open_ai_learning_dialog()
-                with tutorial_action:
-                    with st.container(key="home_tutorial_action"):
-                        if st.button(
-                            "Watch tutorial",
-                            key="home_tutorial_button",
-                            icon=":material/play_circle:",
-                            type="secondary",
-                            width="stretch",
-                        ):
-                            _show_home_tutorial()
+                        _show_home_tutorial()
 
     st.markdown("""
         <style>
@@ -630,9 +629,8 @@ def home_screen():
                 width:min(1280px,calc(100% - 2rem));
                 margin:1.1rem auto 1rem;
                 padding:1.35rem 1.5rem;
-                border:1px solid transparent !important;
-                border-left:3px solid #c9b996 !important;
-                border-radius:16px;
+                border:0 !important;
+                border-radius:0;
                 background:transparent !important;
                 background-color:#f5f3ec !important;
                 box-shadow:none !important;
@@ -647,10 +645,12 @@ def home_screen():
                 border-color:#dce1d6; background:#f1f4ed; box-shadow:none;
             }
             .home-hub-mark svg { width:30px; height:30px; }
-            .home-hub-kicker { color:#71816f; letter-spacing:.12em; }
-            .home-hub-title { margin-bottom:.3rem; font-size:clamp(1.2rem,1.8vw,1.45rem); }
-            .home-hub-copy { max-width:62ch; font-size:.9rem; }
-            .home-hub-tags { gap:6px; margin-top:.55rem; }
+            .home-hub-copy-block { display:flex; flex-direction:column; align-items:flex-start; gap:.55rem; }
+            .home-hub-copy-block p { margin:0 !important; }
+            .home-hub-kicker { color:#8a7650; letter-spacing:.12em; line-height:1.4; }
+            .home-hub-title { margin:0 !important; font-size:clamp(1.2rem,1.8vw,1.45rem); line-height:1.3; }
+            .home-hub-copy { max-width:62ch; font-size:.9rem; line-height:1.6; }
+            .home-hub-tags { gap:8px; margin-top:.2rem; }
             .home-hub-tags span {
                 padding:4px 8px; border-color:#e1e4da; border-radius:7px;
                 background:#f8f8f4; color:#65746a; font-size:.7rem;
@@ -680,9 +680,11 @@ def home_screen():
                 padding-inline:.7rem !important;
                 white-space:nowrap;
             }
+            .st-key-home_learning_actions { margin-top:1rem; }
             @media (max-width:900px) {
                 .st-key-home_learning_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
                 .st-key-home_learning_actions [data-testid="stColumn"] { min-width:100% !important; }
+                .st-key-home_learning_actions [data-testid="stColumn"]:first-child { display:none !important; }
             }
             @media (max-width:640px) {
                 .home-intro { width:calc(100% - 1.25rem); padding:1.25rem; }
