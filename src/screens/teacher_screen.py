@@ -181,7 +181,7 @@ def teacher_dashboard():
             }
             .st-key-teacher_dashboard_topbar { width:100%; }
             .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { align-items:center; }
-            .st-key-teacher_dashboard_topbar img[alt="SmartClass AI logo"] {
+            .st-key-teacher_dashboard_topbar img[alt="Nexusclass AI logo"] {
                 display:block; width:min(400px,100%); height:auto;
             }
             .st-key-teacher_dashboard_topbar [data-testid="stColumn"]:has(button) {
@@ -226,7 +226,7 @@ def teacher_dashboard():
             }
             @media (max-width: 640px) {
                 .st-key-teacher_dashboard_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
-                .st-key-teacher_dashboard_topbar img[alt="SmartClass AI logo"] { width:min(300px,100%); }
+                .st-key-teacher_dashboard_topbar img[alt="Nexusclass AI logo"] { width:min(300px,100%); }
                 .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { gap:.5rem; }
                 .teacher-welcome { padding:.8rem 0 0; }
                 .st-key-teacher_dashboard_topbar [data-testid="stColumn"]:has(button) .stButton > button { padding-inline:.5rem !important; }
@@ -238,7 +238,7 @@ def teacher_dashboard():
         with st.container(key="teacher_dashboard_topbar"):
             logo_col, action_col = st.columns([3, 2], vertical_alignment="center", gap="large")
             with logo_col:
-                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"SmartClass AI logo\" />", unsafe_allow_html=True)
+                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"Nexusclass AI logo\" />", unsafe_allow_html=True)
             with action_col:
                 btn_ai_col, btn_log_col = st.columns(2, gap="small")
                 with btn_ai_col:
@@ -1007,7 +1007,7 @@ def _teacher_auth_styles():
                 margin:0 auto .25rem;
             }
             .st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
-            .st-key-teacher_auth_header img[alt="SmartClass AI"] { width:min(400px,100%) !important; }
+            .st-key-teacher_auth_header img[alt="Nexusclass AI"] { width:min(400px,100%) !important; }
             .st-key-teacher_auth_header [data-testid="stColumn"]:has(button) {
                 display:flex; justify-content:flex-end;
             }
@@ -1082,7 +1082,7 @@ def _teacher_auth_styles():
                 .st-key-teacher_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
                 .st-key-teacher_auth_fields { width:100%; padding:1rem; }
                 .st-key-teacher_auth_header { margin:0 auto; }
-                .st-key-teacher_auth_header img[alt="SmartClass AI"] { width:min(300px,100%) !important; }
+                .st-key-teacher_auth_header img[alt="Nexusclass AI"] { width:min(300px,100%) !important; }
                 .st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
                 .teacher-auth-hero { padding:.8rem 0 .3rem; }
                 .st-key-teacher_auth_fields [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
@@ -1097,7 +1097,7 @@ def _teacher_auth_styles():
 def _teacher_auth_hero(title, description):
     st.markdown(f"""
         <section class="teacher-auth-hero">
-          <span class="eyebrow">SmartClass AI · Teacher workspace</span>
+          <span class="eyebrow">Nexusclass AI · Teacher workspace</span>
           <h1>{escape(str(title))}</h1>
           <p>{escape(str(description))}</p>
         </section>
@@ -1251,7 +1251,7 @@ def teacher_screen_login():
                 st.markdown(f"""
                     <div style="display:flex;align-items:center;justify-content:flex-start;
                         min-height:74px;width:100%;">
-                      <img src="{LOGO_DATA_URI}" alt="SmartClass AI"
+                      <img src="{LOGO_DATA_URI}" alt="Nexusclass AI"
                         style="display:block;width:min(400px,100%);height:auto;margin:0;" />
                     </div>
                 """, unsafe_allow_html=True)
@@ -1307,7 +1307,7 @@ def teacher_screen_register():
                 st.markdown(f"""
                     <div style="display:flex;align-items:center;justify-content:flex-start;
                         min-height:74px;width:100%;">
-                      <img src="{LOGO_DATA_URI}" alt="SmartClass AI"
+                      <img src="{LOGO_DATA_URI}" alt="Nexusclass AI"
                         style="display:block;width:min(400px,100%);height:auto;margin:0;" />
                     </div>
                 """, unsafe_allow_html=True)

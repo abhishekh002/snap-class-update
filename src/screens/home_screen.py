@@ -11,7 +11,7 @@ def _show_home_tutorial():
         """
         <div style="box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:18px;border:1px solid #ded7c8;border-radius:14px;background:#fffdf8;box-shadow:0 10px 28px rgba(49,61,49,.07);">
             <div style="margin:0 0 14px;padding:2px 0 12px;border-bottom:1px solid #e8e1d3;">
-              <div style="margin:0 0 5px;color:#8a7650;font:700 11px/1.4 'DM Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;">SmartClass AI · Walkthrough</div>
+              <div style="margin:0 0 5px;color:#8a7650;font:700 11px/1.4 'DM Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;">Nexusclass AI · Walkthrough</div>
               <div style="color:#26382e;font:600 22px/1.25 'Lora',Georgia,serif;">A quick tour of your classroom</div>
             </div>
             <iframe
@@ -326,7 +326,7 @@ def home_screen():
         </style>
         <section class="home-intro">
           <div class="home-intro-copy">
-            <div class="home-inline-logo"><img src="__SMARTCLASS_LOGO__" alt="SmartClass AI logo"></div>
+            <div class="home-inline-logo"><img src="__SMARTCLASS_LOGO__" alt="Nexusclass AI logo"></div>
             <span class="eyebrow">SMART LEARNING · CONNECTED CLASSROOMS</span>
             <h1>Your classroom, <span>in sync.</span></h1>
             <p>Bring attendance, study support, and classroom tools together in one welcoming space built for students and teachers.</p>
@@ -436,47 +436,37 @@ def home_screen():
                 st.rerun()
 
     with st.container(key="home_learning_hub"):
-        with st.container(key="home_hub_copy"):
+        copy_column, open_column, tutorial_column = st.columns(
+            [6.8, 1.6, 1.6], vertical_alignment="center", gap="large"
+        )
+        with copy_column:
             st.markdown("""
-                <div class="home-hub-lockup">
-                  <div class="home-hub-mark" aria-hidden="true">
-                    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M24 15c-6-5-13-5-19-2v25c7-3 13-2 19 3 6-5 12-6 19-3V13c-6-3-13-3-19 2Z" fill="#FFFEFA" stroke="#287477" stroke-width="2.3" stroke-linejoin="round"/>
-                      <path d="M24 16v25m-13-20c3-1 6 0 9 2m-9 5c3-1 6 0 9 2m18-9c-3-1-6 0-9 2m9 5c-3-1-6 0-9 2" stroke="#829A79" stroke-width="2" stroke-linecap="round"/>
-                      <path d="m37 4 2.2 4.8L44 11l-4.8 2.2L37 18l-2.2-4.8L30 11l4.8-2.2L37 4Z" fill="#B97453"/>
-                    </svg>
-                  </div>
-                  <div class="home-hub-copy-block">
-                    <p class="home-hub-kicker">SmartClass AI · Learning studio</p>
+                <div class="home-hub-copy-block">
+                    <p class="home-hub-kicker">Nexusclass AI · Learning studio</p>
                     <p class="home-hub-title">Learn with purpose. Teach with confidence.</p>
                     <p class="home-hub-copy">Ask questions, build study plans, create practice quizzes, and develop classroom-ready lessons with AI.</p>
-                  </div>
                 </div>
             """, unsafe_allow_html=True)
-        with st.container(key="home_learning_actions"):
-            _, open_action, tutorial_action = st.columns(
-                [5, 1.5, 1.5], vertical_alignment="center", gap="small"
-            )
-            with open_action:
+        with open_column:
+            if st.button(
+                "Open AI Studio",
+                key="home_ai_dashboard_button",
+                icon=":material/arrow_forward:",
+                icon_position="right",
+                type="primary",
+                width="stretch",
+            ):
+                open_ai_learning_dialog()
+        with tutorial_column:
+            with st.container(key="home_tutorial_action"):
                 if st.button(
-                    "Open AI Studio",
-                    key="home_ai_dashboard_button",
-                    icon=":material/arrow_forward:",
-                    icon_position="right",
-                    type="primary",
+                    "Watch tutorial",
+                    key="home_tutorial_button",
+                    icon=":material/play_circle:",
+                    type="secondary",
                     width="stretch",
                 ):
-                    open_ai_learning_dialog()
-            with tutorial_action:
-                with st.container(key="home_tutorial_action"):
-                    if st.button(
-                        "Watch tutorial",
-                        key="home_tutorial_button",
-                        icon=":material/play_circle:",
-                        type="secondary",
-                        width="stretch",
-                    ):
-                        _show_home_tutorial()
+                    _show_home_tutorial()
 
     st.markdown("""
         <style>
@@ -645,11 +635,21 @@ def home_screen():
                 border-color:#dce1d6; background:#f1f4ed; box-shadow:none;
             }
             .home-hub-mark svg { width:30px; height:30px; }
-            .home-hub-copy-block { display:flex; flex-direction:column; align-items:flex-start; gap:.55rem; }
+            .home-hub-copy-block { display:flex; flex-direction:column; align-items:flex-start; gap:.7rem; }
             .home-hub-copy-block p { margin:0 !important; }
-            .home-hub-kicker { color:#8a7650; letter-spacing:.12em; line-height:1.4; }
-            .home-hub-title { margin:0 !important; font-size:clamp(1.2rem,1.8vw,1.45rem); line-height:1.3; }
-            .home-hub-copy { max-width:62ch; font-size:.9rem; line-height:1.6; }
+            .home-hub-kicker {
+                display:inline-flex; align-items:center;
+                padding:.35rem .65rem;
+                border:1px solid #e1e4d8; border-radius:999px;
+                background:#eef1e9; color:#55715e;
+                font-size:.74rem; font-weight:800;
+                letter-spacing:.1em; line-height:1.45; text-transform:uppercase;
+            }
+            .home-hub-title {
+                margin:0 !important; font-size:clamp(1.75rem,2.6vw,2rem);
+                line-height:1.3;
+            }
+            .home-hub-copy { max-width:68ch; font-size:1rem; line-height:1.6; }
             .home-hub-tags { gap:8px; margin-top:.2rem; }
             .home-hub-tags span {
                 padding:4px 8px; border-color:#e1e4da; border-radius:7px;
@@ -675,16 +675,18 @@ def home_screen():
                 background:#eef2e9 !important;
                 color:#294a36 !important;
             }
-            .st-key-home_learning_actions .stButton > button {
+            .st-key-home_learning_hub .stButton > button {
                 min-height:2.8rem !important;
                 padding-inline:.7rem !important;
                 white-space:nowrap;
             }
-            .st-key-home_learning_actions { margin-top:1rem; }
+            .st-key-home_learning_hub > div[data-testid="stVerticalBlock"] > div[data-testid="stHorizontalBlock"] {
+                align-items:center;
+                gap:clamp(1rem,2vw,2rem);
+            }
             @media (max-width:900px) {
-                .st-key-home_learning_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
-                .st-key-home_learning_actions [data-testid="stColumn"] { min-width:100% !important; }
-                .st-key-home_learning_actions [data-testid="stColumn"]:first-child { display:none !important; }
+                .st-key-home_learning_hub > div[data-testid="stVerticalBlock"] > div[data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+                .st-key-home_learning_hub [data-testid="stColumn"] { min-width:100% !important; }
             }
             @media (max-width:640px) {
                 .home-intro { width:calc(100% - 1.25rem); padding:1.25rem; }

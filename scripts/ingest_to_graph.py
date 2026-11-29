@@ -33,7 +33,7 @@ def main() -> None:
         zep.user.add(
             user_id=user_id,
             email="docs@system.local",
-            first_name="SmartClass",
+            first_name="Nexusclass",
             last_name="Reference",
         )
     except Exception as error:

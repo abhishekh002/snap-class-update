@@ -68,7 +68,7 @@ def student_dashboard():
             }
             .st-key-student_dashboard_header { width:100%; margin-bottom:.5rem; }
             .st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { align-items:center; }
-            .st-key-student_dashboard_header img[alt="SmartClass AI"] {
+            .st-key-student_dashboard_header img[alt="Nexusclass AI"] {
                 display:block; width:min(400px,100%); height:auto;
             }
             .st-key-student_dashboard_header [data-testid="stColumn"]:has(button) {
@@ -87,7 +87,7 @@ def student_dashboard():
             }
             @media (max-width:640px) {
                 .st-key-student_learning_journey { margin:.75rem auto 1rem; padding:16px; border-radius:12px; }
-                .st-key-student_dashboard_header img[alt="SmartClass AI"] { width:min(300px,100%); }
+                .st-key-student_dashboard_header img[alt="Nexusclass AI"] { width:min(300px,100%); }
                 .st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
             }
         </style>
@@ -96,7 +96,7 @@ def student_dashboard():
         with st.container(key="student_dashboard_header"):
             logo_column, home_column = st.columns([3, 1], vertical_alignment="center", gap="large")
             with logo_column:
-                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"SmartClass AI\" />", unsafe_allow_html=True)
+                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"Nexusclass AI\" />", unsafe_allow_html=True)
             with home_column:
                 if st.button("Back to Home", type="secondary", key="student_dashboard_back_home", width="stretch", icon=":material/home:"):
                     st.session_state["is_logged_in"] = False
@@ -600,7 +600,7 @@ def student_screen():
             }
             .st-key-student_auth_header { width:100%; margin:0 auto .25rem; }
             .st-key-student_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
-            .st-key-student_auth_header img[alt="SmartClass AI"] { display:block; width:min(400px,100%); height:auto; }
+            .st-key-student_auth_header img[alt="Nexusclass AI"] { display:block; width:min(400px,100%); height:auto; }
             .st-key-student_auth_header [data-testid="stColumn"]:has(button) { display:flex; justify-content:flex-end; }
             .face-login-hero {
                 box-sizing:border-box;
@@ -639,7 +639,7 @@ def student_screen():
             }
             @media (max-width: 640px) {
                 .st-key-student_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
-                .st-key-student_auth_header img[alt="SmartClass AI"] { width:min(300px,100%); }
+                .st-key-student_auth_header img[alt="Nexusclass AI"] { width:min(300px,100%); }
                 .st-key-student_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
                 .face-login-hero { padding:.8rem 0 1rem; }
                 .st-key-face-login-camera { padding: .8rem; }
@@ -652,7 +652,7 @@ def student_screen():
         with st.container(key="student_auth_header"):
             logo_col, home_col = st.columns([3, 1], vertical_alignment="center", gap="large")
             with logo_col:
-                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"SmartClass AI\" />", unsafe_allow_html=True)
+                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"Nexusclass AI\" />", unsafe_allow_html=True)
             with home_col:
                 if st.button("Back to Home", type="secondary", key="student_face_back_home", icon=":material/home:", width="stretch"):
                     st.session_state["login_type"] = None

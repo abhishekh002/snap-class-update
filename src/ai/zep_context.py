@@ -1,4 +1,4 @@
-"""Optional Zep graph retrieval for the SmartClass study tutor."""
+"""Optional Zep graph retrieval for the Nexusclass study tutor."""
 
 import logging
 import os

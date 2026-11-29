@@ -34,7 +34,7 @@ def voice_attendance_dialog(selected_subject_id):
             <section class="voice-attendance-intro">
               <span class="eyebrow">Hands-free check-in</span>
               <h3>Record the class roll call</h3>
-              <p>Ask students to say “I am present.” SmartClass AI compares the recording with enrolled voice profiles.</p>
+              <p>Ask students to say “I am present.” Nexusclass AI compares the recording with enrolled voice profiles.</p>
             </section>
             <div class="voice-recording-card">
               <strong style="color:#385844">Before you record</strong>

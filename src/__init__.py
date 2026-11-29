@@ -1,1 +1,1 @@
-"""SmartClass application source package."""
+"""Nexusclass application source package."""

@@ -79,7 +79,7 @@ def add_photos_dialog():
 
     if st.session_state.photo_tab == "panoramic":
         st.markdown("### Auditorium multi-shot roll call")
-        st.caption("Capture any two or three views. SmartClass AI scans them together and removes duplicate student matches across overlapping angles.")
+        st.caption("Capture any two or three views. Nexusclass AI scans them together and removes duplicate student matches across overlapping angles.")
         c_left, c_center, c_right = st.columns(3)
 
         with c_left:

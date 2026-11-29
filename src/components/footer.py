@@ -34,7 +34,7 @@ def _render_creator_footer():
     st.markdown(
         "<div style='width:100%;padding:14px 0 8px;background:transparent;"
         "text-align:center;color:#315b54;font-size:.78rem;font-weight:800;"
-        "letter-spacing:.18em;text-transform:uppercase;'>SmartClass AI</div>",
+        "letter-spacing:.18em;text-transform:uppercase;'>Nexusclass AI</div>",
         unsafe_allow_html=True,
     )
 

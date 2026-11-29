@@ -24,7 +24,7 @@ def blackboard_digitizer_dialog():
                     border-left:4px solid #b97453;border-radius:14px;
                     background:linear-gradient(125deg,#efe3d7,#fffefa);color:#526457;line-height:1.6;">
           <strong style="color:#385844">From board photo to class notes</strong><br>
-          Upload or capture a board image. SmartClass AI transcribes equations into LaTeX and code into Markdown,
+          Upload or capture a board image. Nexusclass AI transcribes equations into LaTeX and code into Markdown,
           then saves the study guide for your enrolled students.
         </div>
     """, unsafe_allow_html=True)

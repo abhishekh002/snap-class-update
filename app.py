@@ -23,7 +23,7 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 def main():
     st.set_page_config(
-        page_title='SmartClass AI - Classroom Learning',
+        page_title='Nexusclass AI - Classroom Learning',
         page_icon=str(PAGE_ICON_PATH),
         layout="wide",
     )

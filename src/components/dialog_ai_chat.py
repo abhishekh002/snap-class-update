@@ -72,11 +72,11 @@ def _welcome_message(audience: str, display_name: str, student_data: dict | None
     role = audience or st.session_state.get("login_type") or st.session_state.get("user_role")
     if role == "student":
         name = escape(str(display_name or (student_data or {}).get("name") or "Student").strip())
-        return f"Hi, {name}! 👋 Welcome to your SmartClass study space. What would you like to learn today?"
+        return f"Hi, {name}! 👋 Welcome to your Nexusclass study space. What would you like to learn today?"
     if role == "teacher":
         name = escape(str(display_name or (teacher_data or {}).get("name") or "Teacher").strip())
-        return f"Hi, {name}! 👋 Welcome to your SmartClass teaching studio. What would you like to plan or explore today?"
-    return "Hi! 👋 Welcome to SmartClass AI. What would you like to learn today?"
+        return f"Hi, {name}! 👋 Welcome to your Nexusclass teaching studio. What would you like to plan or explore today?"
+    return "Hi! 👋 Welcome to Nexusclass AI. What would you like to learn today?"
 
 
 def _chat_avatar(message_role: str, audience: str) -> str:
@@ -194,7 +194,7 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
             .st-key-smartclass_ai_workspace .stButton > button[kind="secondary"] {
                 background:rgba(36,58,51,.62); border:1px solid var(--sc-line); color:#e0e9df; border-radius:11px;
             }
-            /* Classic SmartClass palette shared with the dashboards. */
+            /* Classic Nexusclass palette shared with the dashboards. */
             :root {
                 --sc-deep:#f5f3ec;
                 --sc-panel:#fffdf8;
@@ -366,7 +366,7 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
                     st.session_state.pop("smartclass_ai_initial_prompt", None)
                     st.rerun()
 
-                st.markdown('<div class="ai-brand">SMARTCLASS AI</div><div class="ai-sidebar-title">Learning studio</div><p class="ai-sidebar-copy">Study smarter, explore ideas, and build classroom-ready lessons.</p>', unsafe_allow_html=True)
+                st.markdown('<div class="ai-brand">NEXUSCLASS AI</div><div class="ai-sidebar-title">Learning studio</div><p class="ai-sidebar-copy">Study smarter, explore ideas, and build classroom-ready lessons.</p>', unsafe_allow_html=True)
                 st.markdown('<div class="ai-section-label">Add your content</div>', unsafe_allow_html=True)
                 st.caption("Upload a PDF, Word file, PowerPoint, text/CSV file, or image. Gemini can help with each.")
                 uploaded_file = st.file_uploader(
@@ -425,7 +425,7 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
                         st.session_state.pop("last_initial_prompt", None)
                         st.rerun()
 
-                st.caption("SmartClass AI is ready to help you learn and explore.")
+                st.caption("Nexusclass AI is ready to help you learn and explore.")
 
                 pending_prompt = initial_prompt
                 if pending_prompt and st.session_state.get("last_initial_prompt") != pending_prompt:
@@ -447,7 +447,7 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
                             if msg["role"] == "assistant":
                                 render_tts_player(msg["content"], f"ai_chat_{index}")
 
-                user_input = st.chat_input("Ask about your uploaded file..." if uploaded_file else "Message SmartClass AI...")
+                user_input = st.chat_input("Ask about your uploaded file..." if uploaded_file else "Message Nexusclass AI...")
                 if generate_image:
                     user_input = image_question.strip() or ("Explain the key information in this image." if is_image else "Summarize this file and explain its key points.")
                 if user_input:

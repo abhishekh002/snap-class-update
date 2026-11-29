@@ -396,7 +396,7 @@ def interactive_reader_dialog(note: dict):
     with tab_qa:
         st.markdown("""
             <section class="note-question-heading">
-              <span>SmartClass AI Tutor</span>
+              <span>Nexusclass AI Tutor</span>
               <h3>Ask Any Question About This Note</h3>
             </section>
         """, unsafe_allow_html=True)

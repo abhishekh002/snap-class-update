@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 160" role="img" aria-labelledby="title desc">
-  <title id="title">SmartClass AI</title>
-  <desc id="desc">SmartClass AI logo with an open book and a learning checkmark.</desc>
+  <title id="title">Nexusclass AI</title>
+  <desc id="desc">Nexusclass AI logo with an open book and a learning checkmark.</desc>
   <defs>
     <linearGradient id="mark" x1="12" y1="12" x2="146" y2="146" gradientUnits="userSpaceOnUse">
       <stop stop-color="#829A79"/>
@@ -16,7 +16,7 @@
   <path d="M80 64v53M46 69c10-2 20 0 28 5m-28 7c10-2 20 0 28 5m36-17c-10-2-20 0-28 5m28 7c-10-2-20 0-28 5" fill="none" stroke="#829A79" stroke-width="3.4" stroke-linecap="round"/>
   <circle cx="121" cy="43" r="19" fill="#B97453" stroke="#FFFEFA" stroke-width="4"/>
   <path d="m113 43 5 5 10-11" fill="none" stroke="#FFFEFA" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="176" y="84" fill="#26382E" font-family="Lora, Georgia, serif" font-size="58" font-weight="700" letter-spacing="-2.2">SmartClass</text>
+  <text x="176" y="84" fill="#26382E" font-family="Lora, Georgia, serif" font-size="58" font-weight="700" letter-spacing="-2.2">Nexusclass</text>
   <text x="492" y="84" fill="#B97453" font-family="DM Sans, Arial, sans-serif" font-size="56" font-weight="750" letter-spacing="-1.5">AI</text>
   <text x="180" y="121" fill="#65746A" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="750" letter-spacing="3.3">SMART LEARNING · CONNECTED CLASSROOMS</text>
 </svg>
