@@ -54,17 +54,17 @@ def student_dashboard():
         <style>
             .stApp [data-testid="stMainBlockContainer"] {
                 box-sizing:border-box;
-                max-width:1240px !important;
+                max-width:1320px !important;
             }
             .st-key-student_learning_journey {
                 box-sizing: border-box;
-                width: min(1200px,calc(100% - 2rem));
+                width: min(1280px,calc(100% - 2rem));
                 margin: 1.25rem auto 1rem;
-                padding: 24px 28px 18px;
-                border: 1px solid #31545b;
-                border-radius: 22px;
-                background: linear-gradient(130deg,#203a43,#315b54 72%,#3c6658);
-                box-shadow: 0 14px 30px rgba(32,58,67,.18);
+                padding: 22px 28px 18px;
+                border: 1px solid #ded7c8;
+                border-radius: 16px;
+                background: #fffdf8;
+                box-shadow: 0 8px 24px rgba(49,61,49,.05);
             }
             .st-key-student_dashboard_header { width:100%; margin-bottom:.5rem; }
             .st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { align-items:center; }
@@ -74,21 +74,19 @@ def student_dashboard():
             .st-key-student_dashboard_header [data-testid="stColumn"]:has(button) {
                 display:flex; justify-content:flex-end;
             }
-            .st-key-student_learning_journey [data-testid="stMarkdownContainer"] p {
-                color: #e1ebe3 !important;
-            }
             .st-key-student_top_ai_btn button {
-                background: #d8ef9b !important;
-                border-color: #d8ef9b !important;
-                color: #203a43 !important;
+                background: #385844 !important;
+                border-color: #385844 !important;
+                color: #fffefa !important;
+                border-radius:9px !important;
             }
             .st-key-student_dashboard_nav {
                 box-sizing:border-box;
-                width:min(1136px,calc(100% - 2rem));
+                width:min(1216px,calc(100% - 2rem));
                 margin-inline:auto;
             }
             @media (max-width:640px) {
-                .st-key-student_learning_journey { margin:.75rem auto 1rem; padding:16px; border-radius:20px; }
+                .st-key-student_learning_journey { margin:.75rem auto 1rem; padding:16px; border-radius:12px; }
                 .st-key-student_dashboard_header img[alt="SmartClass AI"] { width:min(300px,100%); }
                 .st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
             }
@@ -106,25 +104,25 @@ def student_dashboard():
                     st.session_state.pop("student_data", None)
                     st.rerun()
         st.markdown(f"""
-            <div style="color:#d8ef9b; font-size:.68rem; font-weight:700;
+            <div style="color:#8a7650; font-size:.68rem; font-weight:700;
                 letter-spacing:.15em;">YOUR LEARNING JOURNEY</div>
-            <div style="margin:10px 0 4px; color:#fffefa; font-size:1.8rem;
+            <div style="margin:8px 0 5px; color:#26382e; font-family:'Lora',Georgia,serif; font-size:1.9rem;
                 font-weight:700; line-height:1.2;">{student_name}</div>
             <div style="display:inline-block;margin:4px 0 10px;padding:5px 10px;
-                border:1px solid #d8ef9b66;border-radius:999px;
-                background:#ffffff14;color:#e7f4c4;font-size:.78rem;">
+                border:1px solid #e4dccb;border-radius:7px;
+                background:#f8f5ed;color:#7b6744;font-size:.78rem;">
                 Registration No. {student_registration}</div>
-            <div style="margin:0 0 7px; color:#d8ef9b; font-size:1.05rem;
-                font-weight:650; line-height:1.3;">A space to learn and grow</div>
-            <p style="margin:0; color:#e1ebe3; font-size:.96rem; line-height:1.55;">
+            <div style="margin:0 0 7px; color:#385844; font-family:'Lora',Georgia,serif; font-size:1.05rem;
+                font-weight:600; line-height:1.3;">A space to learn and grow</div>
+            <p style="margin:0; color:#65746a; font-size:.96rem; line-height:1.55;">
                 Pick up where you left off and keep moving forward.</p>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
-              <span style="padding:7px 12px; border-radius:999px; background:#ffffff18;
-                  color:#fffefa; font-size:.78rem;">My classes</span>
-              <span style="padding:7px 12px; border-radius:999px; background:#ffffff18;
-                  color:#fffefa; font-size:.78rem;">Assessments</span>
-              <span style="padding:7px 12px; border-radius:999px; background:#ffffff18;
-                  color:#fffefa; font-size:.78rem;">Study tools</span>
+              <span style="padding:6px 10px; border:1px solid #e4dccb; border-radius:7px; background:#faf8f2;
+                  color:#58645b; font-size:.78rem;">My classes</span>
+              <span style="padding:6px 10px; border:1px solid #e4dccb; border-radius:7px; background:#faf8f2;
+                  color:#58645b; font-size:.78rem;">Assessments</span>
+              <span style="padding:6px 10px; border:1px solid #e4dccb; border-radius:7px; background:#faf8f2;
+                  color:#58645b; font-size:.78rem;">Study tools</span>
             </div>
         """, unsafe_allow_html=True)
         _, ai_corner = st.columns([5, 1.35])
@@ -149,41 +147,41 @@ def student_dashboard():
                 flex-wrap: wrap;
                 gap: .4rem;
                 padding: .45rem;
-                border: 1px solid #dce1d6;
-                border-radius: 15px;
-                background: #eef2eb;
+                border: 1px solid #ded7c8;
+                border-radius: 10px;
+                background: #f8f5ed;
             }
             div[data-testid="stTabs"] button[role="tab"] {
                 flex: 1 1 145px;
                 min-height: 2.7rem;
                 border: 1px solid transparent;
-                border-radius: 11px;
-                color: #526457;
+                border-radius: 7px;
+                color: #5d674f;
                 font-size: .88rem;
                 font-weight: 600;
                 transition: background .18s ease, color .18s ease, box-shadow .18s ease;
             }
             div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-                border-color: #315b54;
-                background: #315b54;
+                border-color: #385844;
+                background: #385844;
                 color: #fffefa;
-                box-shadow: 0 4px 11px rgba(32,58,67,.13);
+                box-shadow: 0 3px 8px rgba(49,61,49,.1);
             }
             div[data-testid="stTabs"] button[role="tab"]:focus-visible {
-                outline: 3px solid #bd7654;
+                outline: 3px solid #a58b58;
                 outline-offset: 2px;
             }
             .student-assessment-heading {
                 margin: .25rem 0 1rem;
                 padding: 18px 22px;
-                border: 1px solid #dce1d6;
-                border-left: 5px solid #bd7654;
-                border-radius: 16px;
-                background: linear-gradient(120deg,#fffefa,#f7eee8);
-                box-shadow: 0 7px 20px rgba(32,58,67,.055);
+                border: 1px solid #ded7c8;
+                border-top: 3px solid #a58b58;
+                border-radius: 12px;
+                background: #fffdf8;
+                box-shadow: 0 5px 16px rgba(49,61,49,.045);
             }
             .student-assessment-heading span {
-                color: #bd7654;
+                color: #8a7650;
                 font-size: .68rem;
                 font-weight: 700;
                 letter-spacing: .14em;
@@ -196,10 +194,10 @@ def student_dashboard():
                 line-height: 1.25;
             }
             [class*="st-key-student_assessment_"] {
-                border-color: #dce1d6 !important;
-                border-radius: 16px !important;
-                background: #fffefa;
-                box-shadow: 0 6px 18px rgba(32,58,67,.045);
+                border-color: #ded7c8 !important;
+                border-radius: 12px !important;
+                background: #fffdf8;
+                box-shadow: 0 5px 16px rgba(49,61,49,.04);
             }
             @media (max-width: 700px) {
                 div[data-testid="stTabs"] > div[role="tablist"] {
@@ -395,13 +393,12 @@ def student_dashboard():
         subject_heading, enroll_action = st.columns([3, 1], vertical_alignment="center")
         with subject_heading:
             st.markdown("""
-                <section style="padding:18px 22px; border:1px solid #dce1d6;
-                    border-left:5px solid #315b54; border-radius:16px;
-                    background:linear-gradient(120deg,#fffefa,#eef3eb);
-                    box-shadow:0 7px 20px rgba(32,58,67,.055);">
-                  <span style="color:#bd7654; font-size:.68rem; font-weight:700;
+                <section style="padding:16px 20px; border:1px solid #ded7c8;
+                    border-top:3px solid #a58b58; border-radius:12px;
+                    background:#fffdf8; box-shadow:0 5px 16px rgba(49,61,49,.045);">
+                  <span style="color:#8a7650; font-size:.68rem; font-weight:700;
                     letter-spacing:.14em;">YOUR LEARNING SPACE</span>
-                  <div style="margin:5px 0 3px; color:#26382e; font-size:1.45rem;
+                  <div style="margin:5px 0 3px; color:#26382e; font-family:'Lora',Georgia,serif; font-size:1.45rem;
                     font-weight:700; line-height:1.25;">Your enrolled subjects</div>
                   <p style="margin:0; color:#65746a; font-size:.9rem;">
                     Open a class to check your attendance and course details.</p>
@@ -505,12 +502,12 @@ def student_dashboard():
             <style>
                 .student-notes-intro {
                     margin: .25rem 0 1rem; padding: 1.15rem 1.35rem;
-                    border: 1px solid #dce1d6; border-left: 5px solid #829a79;
-                    border-radius: 16px; background: #fffefa;
-                    box-shadow: 0 8px 24px rgba(48,66,51,.045);
+                    border: 1px solid #ded7c8; border-top: 3px solid #a58b58;
+                    border-radius: 12px; background: #fffdf8;
+                    box-shadow: 0 5px 16px rgba(49,61,49,.045);
                 }
                 .student-notes-intro span {
-                    color: #829a79; font-size: .7rem; font-weight: 700;
+                    color: #8a7650; font-size: .7rem; font-weight: 700;
                     letter-spacing: .13em; text-transform: uppercase;
                 }
                 .student-notes-intro h2 {
@@ -519,8 +516,8 @@ def student_dashboard():
                 }
                 .student-notes-intro p { margin: 0; color: #65746a; line-height: 1.55; }
                 [class*="st-key-student_note_"] {
-                    border-color: #dce1d6 !important; border-radius: 16px !important;
-                    background: #fffefa; box-shadow: 0 7px 20px rgba(48,66,51,.05);
+                    border-color: #ded7c8 !important; border-radius: 12px !important;
+                    background: #fffdf8; box-shadow: 0 5px 16px rgba(49,61,49,.04);
                 }
                 .st-key-student_notes_ai_btn button { min-height: 3rem; white-space: nowrap; }
             </style>
@@ -593,13 +590,13 @@ def student_screen():
         <style>
             .st-key-student_auth_panel {
                 box-sizing:border-box;
-                width:min(1200px,calc(100% - 2rem));
+                width:min(1280px,calc(100% - 2rem));
                 margin:1.25rem auto 1.4rem;
-                padding:1rem clamp(1rem,3vw,2rem) 1.7rem;
-                border:1px solid #dce1d6;
-                border-radius:30px;
-                background:linear-gradient(125deg,#e6ecdf,#dbe6d5 62%,#e8eadc);
-                box-shadow:0 18px 42px rgba(48,66,51,.08);
+                padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
+                border:1px solid #ded7c8;
+                border-radius:16px;
+                background:#fffdf8;
+                box-shadow:0 8px 24px rgba(49,61,49,.05);
             }
             .st-key-student_auth_header { width:100%; margin:0 auto .25rem; }
             .st-key-student_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
@@ -610,10 +607,10 @@ def student_screen():
                 width:100%;
                 margin:0 auto;
                 padding:1rem 0 1.2rem;
-                text-align: center;
+                text-align: left;
             }
             .face-login-hero .eyebrow {
-                color: #829a79;
+                color: #8a7650;
                 font-size: .7rem;
                 font-weight: 700;
                 letter-spacing: .14em;
@@ -632,16 +629,16 @@ def student_screen():
             }
             .st-key-face-login-camera {
                 box-sizing:border-box;
-                width:min(1136px,100%);
+                width:min(1216px,100%);
                 margin:0 auto;
                 padding: 1rem 1.25rem .65rem;
-                border: 1px solid #dce1d6;
-                border-radius: 18px;
+                border: 1px solid #ded7c8;
+                border-radius: 12px;
                 background: #fffefa;
-                box-shadow: 0 8px 24px rgba(48,66,51,.055);
+                box-shadow: 0 5px 16px rgba(49,61,49,.045);
             }
             @media (max-width: 640px) {
-                .st-key-student_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:22px; }
+                .st-key-student_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
                 .st-key-student_auth_header img[alt="SmartClass AI"] { width:min(300px,100%); }
                 .st-key-student_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
                 .face-login-hero { padding:.8rem 0 1rem; }
@@ -714,29 +711,33 @@ def student_screen():
         st.markdown("""
             <style>
                 .st-key-student_registration_panel {
-                    border-color: #d5e1d9 !important;
-                    border-radius: 20px !important;
-                    background: #fffefa;
-                    box-shadow: 0 12px 28px rgba(32,58,67,.08);
+                    box-sizing:border-box;
+                    width:min(1000px,calc(100% - 2rem));
+                    margin:1rem auto;
+                    padding:1.25rem !important;
+                    border-color:#ded7c8 !important;
+                    border-radius:12px !important;
+                    background:#fffdf8;
+                    box-shadow:0 8px 24px rgba(49,61,49,.05);
                 }
                 .st-key-student_voice_enrollment {
                     margin: 1rem 0 .5rem;
-                    border-color: #dce1d6 !important;
-                    border-radius: 15px !important;
-                    background: #f6f7f1;
+                    border-color: #ded7c8 !important;
+                    border-radius: 10px !important;
+                    background: #f8f5ed;
                 }
             </style>
         """, unsafe_allow_html=True)
         with st.container(key="student_registration_panel", border=True):
             st.markdown("""
-                <section style="margin-bottom:1rem;padding:18px 20px;
-                    border:1px solid #31545b;border-radius:16px;
-                    background:linear-gradient(128deg,#203a43,#315b54 72%,#3c6658);">
-                  <span style="color:#d8ef9b;font-size:.68rem;font-weight:700;
+                <section style="margin-bottom:1rem;padding:16px 18px;
+                    border:1px solid #ded7c8;border-top:3px solid #a58b58;border-radius:10px;
+                    background:#f8f5ed;">
+                  <span style="color:#8a7650;font-size:.68rem;font-weight:700;
                     letter-spacing:.14em;text-transform:uppercase;">Student access</span>
-                  <h2 style="margin:5px 0 3px;color:#fffefa;font-size:1.45rem;">
+                  <h2 style="margin:5px 0 3px;color:#26382e;font-size:1.45rem;">
                     Register a New Profile</h2>
-                  <p style="margin:0;color:#e1ebe3;">Add your details and face profile to create your account.</p>
+                  <p style="margin:0;color:#65746a;">Add your details and face profile to create your account.</p>
                 </section>
             """, unsafe_allow_html=True)
             new_name = st.text_input(

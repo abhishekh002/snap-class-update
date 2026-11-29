@@ -5,26 +5,29 @@ from src.components.footer import footer_home
 from src.components.dialog_ai_chat import open_ai_learning_dialog
 from src.ui.base_layout import style_base_layout, style_background_home
 
-@st.dialog("SnapClass AI walkthrough", width="large")
+@st.dialog("Classroom walkthrough", width="large")
 def _show_home_tutorial():
     components.html(
         """
-        <div style="width:100%; margin:0 auto; padding:12px; border-radius:24px; background:linear-gradient(135deg,#111c35,#174f62 58%,#67c7aa); box-shadow:0 24px 60px rgba(15,35,60,.22);">
-            <div style="padding:10px 10px 16px; color:#f8fbff; font:600 14px/1.4 sans-serif; letter-spacing:.04em;">A QUICK TOUR OF YOUR CLASSROOM</div>
+        <div style="box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:18px;border:1px solid #ded7c8;border-radius:14px;background:#fffdf8;box-shadow:0 10px 28px rgba(49,61,49,.07);">
+            <div style="margin:0 0 14px;padding:2px 0 12px;border-bottom:1px solid #e8e1d3;">
+              <div style="margin:0 0 5px;color:#8a7650;font:700 11px/1.4 'DM Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;">SmartClass AI · Walkthrough</div>
+              <div style="color:#26382e;font:600 22px/1.25 'Lora',Georgia,serif;">A quick tour of your classroom</div>
+            </div>
             <iframe
                 width="100%"
-                height="500"
+                height="480"
                 src="https://www.youtube.com/embed/3TwQtB3KcM4?rel=0"
                 title="SnapClass AI walkthrough"
                 frameborder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerpolicy="strict-origin-when-cross-origin"
                 allowfullscreen
-                style="border-radius:1rem;">
+                style="display:block;width:100%;height:clamp(240px,52vw,480px);border:1px solid #ded7c8;border-radius:10px;background:#f5f3ec;">
             </iframe>
         </div>
         """,
-        height=570,
+        height=590,
     )
 
 
@@ -374,22 +377,34 @@ def home_screen():
         </section>
     """.replace("__SMARTCLASS_LOGO__", LOGO_DATA_URI), unsafe_allow_html=True)
 
+    st.markdown("""
+        <div class="home-portal-heading">
+          <p class="kicker">Get started</p>
+          <h2>Choose your space</h2>
+          <p class="supporting">Open the tools that fit your role.</p>
+        </div>
+    """, unsafe_allow_html=True)
+
     with st.container(key="home_portal_grid"):
         col1, col2 = st.columns(2, gap="large")
 
         with col1:
             st.markdown("""
                 <div class="portal-copy portal-student">
-                  <p class="portal-kicker">For students</p>
-                  <h2>Student space</h2>
-                  <p>Check in to class and continue learning with your teacher.</p>
+                  <div class="portal-card-head">
+                    <div class="portal-art" aria-hidden="true">
+                      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 14c-6-4-12-4-17-2v23c5-2 11-2 17 2m0-23c6-4 12-4 17-2v23c-5-2-11-2-17 2m0-23v23" stroke="#385844" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M31 14v7l3-2 3 2v-8" fill="#B97453"/>
+                      </svg>
+                    </div>
+                    <div class="portal-card-title">
+                      <p class="portal-kicker">For students</p>
+                      <h2>Student space</h2>
+                    </div>
+                  </div>
+                  <p class="portal-description">Check in to class and continue learning with your teacher.</p>
                   <div class="portal-highlights"><span>Face ID check-in</span><span>Course notes</span></div>
-                </div>
-                <div class="portal-art" aria-hidden="true">
-                  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M24 14c-6-4-12-4-17-2v23c5-2 11-2 17 2m0-23c6-4 12-4 17-2v23c-5-2-11-2-17 2m0-23v23" stroke="#385844" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M31 14v7l3-2 3 2v-8" fill="#B97453"/>
-                  </svg>
                 </div>
             """, unsafe_allow_html=True)
             if st.button('Student Portal', type='primary', icon=':material/arrow_outward:', icon_position='right', width='stretch'):
@@ -399,17 +414,21 @@ def home_screen():
         with col2:
             st.markdown("""
                 <div class="portal-copy portal-teacher">
-                  <p class="portal-kicker">For teachers</p>
-                  <h2>Teacher space</h2>
-                  <p>Manage attendance, subjects, notes, and classroom activity.</p>
+                  <div class="portal-card-head">
+                    <div class="portal-art" aria-hidden="true">
+                      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="m5 17 19-9 19 9-19 9-19-9Z" stroke="#385844" stroke-width="2.6" stroke-linejoin="round"/>
+                        <path d="M12 21v11c7 5 17 5 24 0V21l-12 6-12-6Z" fill="#829A79"/>
+                        <path d="M42 18v13m0 0-3 5m3-5 3 5" stroke="#B97453" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </div>
+                    <div class="portal-card-title">
+                      <p class="portal-kicker">For teachers</p>
+                      <h2>Teacher space</h2>
+                    </div>
+                  </div>
+                  <p class="portal-description">Manage attendance, subjects, notes, and classroom activity.</p>
                   <div class="portal-highlights"><span>AI attendance</span><span>Class tools</span></div>
-                </div>
-                <div class="portal-art" aria-hidden="true">
-                  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="m5 17 19-9 19 9-19 9-19-9Z" stroke="#385844" stroke-width="2.6" stroke-linejoin="round"/>
-                    <path d="M12 21v11c7 5 17 5 24 0V21l-12 6-12-6Z" fill="#829A79"/>
-                    <path d="M42 18v13m0 0-3 5m3-5 3 5" stroke="#B97453" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
                 </div>
             """, unsafe_allow_html=True)
             if st.button('Teacher Portal', type='primary', icon=':material/arrow_outward:', icon_position='right', width='stretch'):
@@ -417,7 +436,7 @@ def home_screen():
                 st.rerun()
 
     with st.container(key="home_learning_hub"):
-        hub_copy, hub_action = st.columns([5, 1.55], vertical_alignment="center", gap="large")
+        hub_copy, hub_action = st.columns([5, 2.4], vertical_alignment="center", gap="large")
         with hub_copy:
             st.markdown("""
                 <div class="home-hub-lockup">
@@ -437,38 +456,242 @@ def home_screen():
                 </div>
             """, unsafe_allow_html=True)
         with hub_action:
-            if st.button(
-                "Open AI Studio",
-                key="home_ai_dashboard_button",
-                icon=":material/arrow_forward:",
-                icon_position="right",
-                type="primary",
-                width="stretch",
-            ):
-                open_ai_learning_dialog()
-            with st.container(key="home_tutorial_action"):
-                if st.button(
-                    "Watch tutorial",
-                    key="home_tutorial_button",
-                    icon=":material/play_circle:",
-                    type="secondary",
-                    width="stretch",
-                ):
-                    _show_home_tutorial()
+            with st.container(key="home_learning_actions"):
+                open_action, tutorial_action = st.columns(2, gap="small")
+                with open_action:
+                    if st.button(
+                        "Open AI Studio",
+                        key="home_ai_dashboard_button",
+                        icon=":material/arrow_forward:",
+                        icon_position="right",
+                        type="primary",
+                        width="stretch",
+                    ):
+                        open_ai_learning_dialog()
+                with tutorial_action:
+                    with st.container(key="home_tutorial_action"):
+                        if st.button(
+                            "Watch tutorial",
+                            key="home_tutorial_button",
+                            icon=":material/play_circle:",
+                            type="secondary",
+                            width="stretch",
+                        ):
+                            _show_home_tutorial()
 
     st.markdown("""
         <style>
-            .st-key-home_learning_hub .st-key-home_tutorial_action .stButton > button {
-                min-height:2.65rem;
-                border-color:#b97453 !important;
-                background:#b97453 !important;
+            /* A quieter, more consistent landing page. */
+            #bg-canvas { display:none !important; }
+            .stApp, [data-testid="stAppViewContainer"] {
+                background:#f5f3ec !important;
+            }
+            .home-intro {
+                width:min(1280px,calc(100% - 2rem));
+                margin:.5rem auto 1.5rem;
+                padding:clamp(1.5rem,4vw,3rem);
+                border:1px solid #ded7c8;
+                border-radius:16px;
+                background:#fffdf8;
+                box-shadow:0 7px 22px rgba(49,61,49,.05);
+            }
+            .home-intro:before { display:none; }
+            .home-intro h1 { color:#26382e !important; letter-spacing:-.04em !important; }
+            .home-intro h1 span { color:#8a7650; }
+            .home-intro .eyebrow {
+                border-color:#e4dccb; background:#f8f5ed; color:#7b6744;
+                border-radius:8px;
+                letter-spacing:.1em;
+            }
+            .home-hero-badges { gap:.45rem; margin-top:1.1rem; }
+            .home-hero-badges span {
+                border-color:#e4dccb; border-radius:8px; background:#faf8f2;
+                color:#58645b;
+            }
+            .home-hero-badges svg { color:#8a7650; }
+            .home-hero-art svg { filter:saturate(.78); }
+            .hero-float-a, .hero-float-b { animation:none !important; }
+            .st-key-home_portal_grid { width:min(1280px,calc(100% - 2rem)); }
+            .home-portal-heading {
+                width:min(1280px,calc(100% - 2rem));
+                margin:2rem auto .9rem;
+            }
+            .home-portal-heading p { margin:0; }
+            .home-portal-heading .kicker {
+                margin-bottom:.65rem;
+                color:#8a7650;
+                font-size:.68rem;
+                font-weight:750;
+                letter-spacing:.12em;
+                text-transform:uppercase;
+            }
+            .home-portal-heading h2 {
+                margin:0 0 .55rem !important;
+                color:#26382e !important;
+                font-family:'Lora',Georgia,serif !important;
+                font-size:clamp(1.45rem,2.4vw,1.8rem) !important;
+                letter-spacing:-.03em !important;
+            }
+            .home-portal-heading .supporting {
+                color:#65746a !important;
+                font-size:.92rem;
+                line-height:1.55;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-copy) {
+                min-height:0 !important;
+                padding:1.4rem !important;
+                border:1px solid #ded7c8 !important;
+                border-top:3px solid #a58b58 !important;
+                border-radius:12px !important;
+                background:#fffdf8 !important;
+                box-shadow:0 5px 16px rgba(49,61,49,.045) !important;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-copy):hover {
+                transform:translateY(-1px);
+                box-shadow:0 8px 20px rgba(49,61,49,.075) !important;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-student),
+            .stApp div[data-testid="stColumn"]:has(.portal-teacher) {
+                border-color:#ded7c8 !important;
+                background:#fffdf8 !important;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-student) {
+                border-top-color:#a58b58 !important;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-teacher) {
+                border-top-color:#385844 !important;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-student) .stButton > button[kind="primary"],
+            .stApp div[data-testid="stColumn"]:has(.portal-teacher) .stButton > button[kind="primary"] {
+                border-color:#385844 !important;
+                background:#385844 !important;
                 color:#fffefa !important;
-                box-shadow:0 7px 16px rgba(185,116,83,.16) !important;
             }
-            .st-key-home_learning_hub .st-key-home_tutorial_action .stButton > button:hover {
-                border-color:#965b41 !important;
-                background:#965b41 !important;
+            .stApp div[data-testid="stColumn"]:has(.portal-student) .stButton > button[kind="primary"]:hover,
+            .stApp div[data-testid="stColumn"]:has(.portal-teacher) .stButton > button[kind="primary"]:hover {
+                border-color:#294a36 !important;
+                background:#294a36 !important;
             }
+            .portal-student .portal-kicker,
+            .portal-teacher .portal-kicker {
+                border-color:#e4dccb !important;
+                background:#f8f5ed !important;
+                color:#7b6744 !important;
+            }
+            .portal-copy { display:flex; flex-direction:column; gap:.35rem; }
+            .portal-card-head { display:flex; align-items:center; gap:.85rem; margin-bottom:.2rem; }
+            .portal-card-title { min-width:0; }
+            .portal-card-title .portal-kicker { margin:0 0 .35rem; }
+            .portal-card-title h2 {
+                margin:0 !important;
+                font-size:clamp(1.45rem,2.2vw,1.8rem) !important;
+                line-height:1.12 !important;
+            }
+            .portal-copy .portal-description {
+                min-height:0 !important;
+                margin:0 0 .35rem !important;
+                line-height:1.55;
+            }
+            .portal-copy .portal-highlights { margin:.15rem 0 .25rem; }
+            .portal-student .portal-kicker {
+                border-color:#e4dccb !important;
+                background:#f8f5ed !important;
+                color:#7b6744 !important;
+            }
+            .portal-teacher .portal-kicker {
+                border-color:#d8dfd2 !important;
+                background:#f1f4ed !important;
+                color:#385844 !important;
+            }
+            .portal-art {
+                flex:0 0 58px; width:58px; height:58px; margin:0;
+                border-color:#e4dccb; border-radius:12px;
+                background:#f5f0e4; box-shadow:none;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-student) .portal-art {
+                border-color:#e4dccb; background:#f5f0e4;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-teacher) .portal-art {
+                border-color:#d8dfd2; background:#f1f4ed;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-student) .portal-highlights span {
+                border-color:#e6dfd2; background:#faf8f2;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-teacher) .portal-highlights span {
+                border-color:#dfe3da; background:#f7f8f3;
+            }
+            .stApp div[data-testid="stColumn"]:has(.portal-copy) .stButton { margin-top:.65rem; }
+            .stApp div[data-testid="stColumn"]:has(.portal-copy) .stButton > button {
+                min-height:2.8rem;
+                border-radius:8px !important;
+                box-shadow:none !important;
+            }
+            .st-key-home_learning_hub {
+                width:min(1280px,calc(100% - 2rem));
+                margin:1.1rem auto 1rem;
+                padding:1.35rem 1.5rem;
+                border:1px solid transparent !important;
+                border-left:3px solid #c9b996 !important;
+                border-radius:16px;
+                background:transparent !important;
+                background-color:#f5f3ec !important;
+                box-shadow:none !important;
+            }
+            .st-key-home_learning_hub > div[data-testid="stVerticalBlockBorderWrapper"],
+            .st-key-home_learning_hub [data-testid="stVerticalBlock"] {
+                background:#f5f3ec !important;
+            }
+            .st-key-home_learning_hub:after { display:none; }
+            .home-hub-mark {
+                flex-basis:54px; width:54px; height:54px; border-radius:14px;
+                border-color:#dce1d6; background:#f1f4ed; box-shadow:none;
+            }
+            .home-hub-mark svg { width:30px; height:30px; }
+            .home-hub-kicker { color:#71816f; letter-spacing:.12em; }
+            .home-hub-title { margin-bottom:.3rem; font-size:clamp(1.2rem,1.8vw,1.45rem); }
+            .home-hub-copy { max-width:62ch; font-size:.9rem; }
+            .home-hub-tags { gap:6px; margin-top:.55rem; }
+            .home-hub-tags span {
+                padding:4px 8px; border-color:#e1e4da; border-radius:7px;
+                background:#f8f8f4; color:#65746a; font-size:.7rem;
+            }
+            .st-key-home_learning_hub .stButton > button {
+                min-height:2.75rem !important;
+                border-radius:11px !important;
+                box-shadow:none !important;
+                font-size:.9rem !important;
+            }
+            .st-key-home_learning_hub .stButton > button[kind="primary"] {
+                border-color:#385844 !important;
+                background:#385844 !important;
+            }
+            .st-key-home_learning_hub .st-key-home_tutorial_action .stButton > button[kind="secondary"] {
+                border:1px solid #d8d2c5 !important;
+                background:#f8f6f0 !important;
+                color:#385844 !important;
+            }
+            .st-key-home_learning_hub .st-key-home_tutorial_action .stButton > button[kind="secondary"]:hover {
+                border-color:#829a79 !important;
+                background:#eef2e9 !important;
+                color:#294a36 !important;
+            }
+            .st-key-home_learning_actions .stButton > button {
+                min-height:2.8rem !important;
+                padding-inline:.7rem !important;
+                white-space:nowrap;
+            }
+            @media (max-width:900px) {
+                .st-key-home_learning_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+                .st-key-home_learning_actions [data-testid="stColumn"] { min-width:100% !important; }
+            }
+            @media (max-width:640px) {
+                .home-intro { width:calc(100% - 1.25rem); padding:1.25rem; }
+                .st-key-home_portal_grid, .st-key-home_learning_hub { width:calc(100% - 1.25rem); }
+                .home-portal-heading { width:calc(100% - 1.25rem); }
+                .st-key-home_learning_hub { padding:1.1rem; }
+                .home-hub-lockup { align-items:flex-start; gap:.8rem; }
+            }
+
         </style>
     """, unsafe_allow_html=True)
     footer_home()

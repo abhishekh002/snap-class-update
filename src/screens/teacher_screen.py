@@ -171,13 +171,13 @@ def teacher_dashboard():
         <style>
             .st-key-teacher_dashboard_panel {
                 box-sizing:border-box;
-                width:min(1200px,calc(100% - 2rem));
+                width:min(1280px,calc(100% - 2rem));
                 margin:1.25rem auto 1rem;
-                padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
-                border:1px solid #dce1d6;
-                border-radius:30px;
-                background:linear-gradient(125deg,#e6ecdf,#dbe6d5 62%,#e8eadc);
-                box-shadow:0 18px 42px rgba(48,66,51,.08);
+                padding:1.1rem clamp(1rem,3vw,2rem) 1.5rem;
+                border:1px solid #ded7c8;
+                border-radius:16px;
+                background:#fffdf8;
+                box-shadow:0 8px 24px rgba(49,61,49,.05);
             }
             .st-key-teacher_dashboard_topbar { width:100%; }
             .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { align-items:center; }
@@ -216,11 +216,16 @@ def teacher_dashboard():
             .st-key-teacher_dashboard_tabs,
             .st-key-teacher_dashboard_content {
                 box-sizing:border-box;
-                width:min(1136px,calc(100% - 2rem));
+                width:min(1216px,calc(100% - 2rem));
                 margin-inline:auto;
             }
+            .st-key-teacher_dashboard_tabs .stButton > button {
+                min-height:2.9rem;
+                border-radius:9px !important;
+                font-size:.88rem;
+            }
             @media (max-width: 640px) {
-                .st-key-teacher_dashboard_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:22px; }
+                .st-key-teacher_dashboard_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
                 .st-key-teacher_dashboard_topbar img[alt="SmartClass AI logo"] { width:min(300px,100%); }
                 .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { gap:.5rem; }
                 .teacher-welcome { padding:.8rem 0 0; }
@@ -326,14 +331,14 @@ def _teacher_section_header(title, description, eyebrow):
             .teacher-section-intro {{
                 margin: .35rem 0 1.25rem;
                 padding: 1.15rem 1.35rem;
-                border: 1px solid #dce1d6;
-                border-left: 5px solid #829a79;
-                border-radius: 16px;
-                background: #fffefa;
-                box-shadow: 0 8px 24px rgba(48,66,51,.045);
+                border: 1px solid #ded7c8;
+                border-top: 3px solid #a58b58;
+                border-radius: 12px;
+                background: #fffdf8;
+                box-shadow: 0 5px 16px rgba(49,61,49,.045);
             }}
             .teacher-section-intro .eyebrow {{
-                color: #829a79;
+                color: #8a7650;
                 font-size: .7rem;
                 font-weight: 700;
                 letter-spacing: .13em;
@@ -821,14 +826,14 @@ def teacher_tab_attendance_records():
                 .attendance-detail-heading {
                     margin: 1.35rem 0 .9rem;
                     padding: 1.15rem 1.35rem;
-                    border: 1px solid #dce1d6;
-                    border-left: 5px solid #829a79;
-                    border-radius: 16px;
-                    background: linear-gradient(120deg, #fffefa, #f2f4ec);
-                    box-shadow: 0 8px 22px rgba(48,66,51,.055);
+                    border: 1px solid #ded7c8;
+                    border-top: 3px solid #a58b58;
+                    border-radius: 12px;
+                    background: #fffdf8;
+                    box-shadow: 0 5px 16px rgba(49,61,49,.045);
                 }
                 .attendance-detail-heading span {
-                    color: #829a79;
+                    color: #8a7650;
                     font-size: .7rem;
                     font-weight: 700;
                     letter-spacing: .13em;
@@ -988,13 +993,13 @@ def _teacher_auth_styles():
         <style>
             .st-key-teacher_auth_panel {
                 box-sizing:border-box;
-                width:min(1200px,calc(100% - 2rem));
+                width:min(1280px,calc(100% - 2rem));
                 margin:1.25rem auto 1.4rem;
-                padding:1rem clamp(1rem,3vw,2rem) 2rem;
-                border:1px solid #dce1d6;
-                border-radius:30px;
-                background:linear-gradient(125deg,#e6ecdf,#dbe6d5 62%,#e8eadc);
-                box-shadow:0 18px 42px rgba(48,66,51,.08);
+                padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
+                border:1px solid #ded7c8;
+                border-radius:16px;
+                background:#fffdf8;
+                box-shadow:0 8px 24px rgba(49,61,49,.05);
             }
             .st-key-teacher_auth_header {
                 box-sizing:border-box;
@@ -1012,15 +1017,30 @@ def _teacher_auth_styles():
                 margin:1.2rem auto 0;
             }
             .st-key-teacher_auth_actions [data-testid="stHorizontalBlock"] { align-items:stretch; gap:.8rem; }
+            .st-key-teacher_auth_fields {
+                box-sizing:border-box;
+                width:min(760px,calc(100% - 2rem));
+                margin:.8rem auto 0;
+                padding:1.25rem 1.4rem;
+                border:1px solid #ded7c8;
+                border-radius:12px;
+                background:#fffefa;
+                box-shadow:0 5px 16px rgba(49,61,49,.04);
+            }
+            .st-key-teacher_auth_fields [data-testid="stTextInput"] { max-width:none; }
+            .st-key-teacher_auth_fields .st-key-teacher_auth_actions {
+                width:100%; margin:1rem auto 0;
+            }
+            .st-key-teacher_auth_fields .st-key-teacher_auth_actions [data-testid="stColumn"] { min-width:0 !important; }
             .teacher-auth-hero {
                 box-sizing:border-box;
                 width:100%;
                 margin:0 auto;
                 padding:1rem 0 .5rem;
-                text-align: center;
+                text-align: left;
             }
             .teacher-auth-hero .eyebrow {
-                color: #65746a;
+                color: #8a7650;
                 font-size: .72rem;
                 font-weight: 700;
                 letter-spacing: .14em;
@@ -1047,8 +1067,9 @@ def _teacher_auth_styles():
             .stApp input {
                 min-height:2.85rem;
                 padding-inline:.9rem !important;
-                border-color:#e4e8ee !important;
-                background:#fff !important;
+                border-color:#ded7c8 !important;
+                border-radius:8px !important;
+                background:#fffefa !important;
             }
             .stApp div[data-testid="stExpander"] {
                 max-width: 760px;
@@ -1058,11 +1079,14 @@ def _teacher_auth_styles():
                 background: rgba(255,254,250,.6);
             }
             @media (max-width: 640px) {
-                .st-key-teacher_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:22px; }
+                .st-key-teacher_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
+                .st-key-teacher_auth_fields { width:100%; padding:1rem; }
                 .st-key-teacher_auth_header { margin:0 auto; }
                 .st-key-teacher_auth_header img[alt="SmartClass AI"] { width:min(300px,100%) !important; }
                 .st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
                 .teacher-auth-hero { padding:.8rem 0 .3rem; }
+                .st-key-teacher_auth_fields [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+                .st-key-teacher_auth_fields [data-testid="stColumn"] { min-width:100% !important; }
                 .st-key-teacher_auth_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap; gap:.55rem; }
                 .st-key-teacher_auth_actions [data-testid="stColumn"] { min-width:100% !important; }
             }
@@ -1242,35 +1266,35 @@ def teacher_screen_login():
             "Welcome, teacher",
             "Sign in to manage attendance, subjects, and classroom learning.",
         )
-    st.space()
-    teacher_email = st.text_input(
-        "Enter your email address",
-        placeholder="teacher@example.com",
-        key="teacher_login_email",
-    )
-    teacher_pass = st.text_input("Enter your password", type="password", placeholder="Enter your password", key="teacher_login_password")
-    with st.container(key="teacher_auth_actions"):
-        btnc1, btnc2, btnc3 = st.columns(3, gap="medium")
-        with btnc1:
-            if st.button("Login", type="secondary", icon=":material/passkey:", width="stretch"):
-                teacher = teacher_login(teacher_email, teacher_pass)
-                if teacher:
-                    st.session_state.teacher_data = teacher
+    with st.container(key="teacher_auth_fields"):
+        teacher_email = st.text_input(
+            "Enter your email address",
+            placeholder="teacher@example.com",
+            key="teacher_login_email",
+        )
+        teacher_pass = st.text_input("Enter your password", type="password", placeholder="Enter your password", key="teacher_login_password")
+        with st.container(key="teacher_auth_actions"):
+            btnc1, btnc2, btnc3 = st.columns(3, gap="medium")
+            with btnc1:
+                if st.button("Login", type="primary", icon=":material/passkey:", width="stretch"):
+                    teacher = teacher_login(teacher_email, teacher_pass)
+                    if teacher:
+                        st.session_state.teacher_data = teacher
+                        st.rerun()
+                    st.error("Invalid email or password.")
+            with btnc2:
+                if st.button("Register instead", type="secondary", icon=":material/person_add:", width="stretch"):
+                    st.session_state.teacher_login_type = "register"
                     st.rerun()
-                st.error("Invalid email or password.")
-        with btnc2:
-            if st.button("Register instead", type="primary", icon=":material/person_add:", width="stretch"):
-                st.session_state.teacher_login_type = "register"
-                st.rerun()
-        with btnc3:
-            if st.button(
-                "Forgot password?",
-                key="open_teacher_password_reset",
-                icon=":material/lock_reset:",
-                type="secondary",
-                width="stretch",
-            ):
-                _teacher_forgot_password_dialog()
+            with btnc3:
+                if st.button(
+                    "Forgot password?",
+                    key="open_teacher_password_reset",
+                    icon=":material/lock_reset:",
+                    type="tertiary",
+                    width="stretch",
+                ):
+                    _teacher_forgot_password_dialog()
 
     footer_dashboard()
 
@@ -1299,42 +1323,45 @@ def teacher_screen_register():
             "Set up your workspace to take attendance and manage your classes.",
         )
 
-    teacher_username = st.text_input("Enter a username", placeholder="@abhishekh", key="teacher_register_username")
+    with st.container(key="teacher_auth_fields"):
+        username_col, name_col = st.columns(2, gap="medium")
+        with username_col:
+            teacher_username = st.text_input("Enter a username", placeholder="@abhishekh", key="teacher_register_username")
+        with name_col:
+            teacher_name = st.text_input("Enter your name", placeholder="Abhishekh Kumar Tiwari", key="teacher_register_name")
+        teacher_email = st.text_input(
+            "Enter your email address",
+            placeholder="teacher@example.com",
+            key="teacher_register_email",
+        )
+        password_col, confirm_col = st.columns(2, gap="medium")
+        with password_col:
+            teacher_pass = st.text_input("Enter your password", type="password", placeholder="Enter your password", key="teacher_register_password")
+        with confirm_col:
+            teacher_pass_confirm = st.text_input("Confirm your password", type="password", placeholder="Confirm your password", key="teacher_register_password_confirm")
 
-    teacher_name = st.text_input("Enter your name", placeholder="Abhishekh Kumar Tiwari", key="teacher_register_name")
+        with st.container(key="teacher_auth_actions"):
+            btnc1, btnc2 = st.columns(2, gap="medium")
+            with btnc1:
+                if st.button("Register now", type="primary", icon=":material/passkey:", width="stretch"):
+                    success, message = register_teacher(
+                        teacher_username,
+                        teacher_name,
+                        teacher_email,
+                        teacher_pass,
+                        teacher_pass_confirm,
+                    )
+                    if success:
+                        st.session_state.teacher_registration_message = message
+                        st.session_state.teacher_login_type = "login"
+                        st.rerun()
+                    else:
+                        st.error(message)
 
-    teacher_email = st.text_input(
-        "Enter your email address",
-        placeholder="teacher@example.com",
-        key="teacher_register_email",
-    )
-
-    teacher_pass = st.text_input("Enter your password", type="password", placeholder="Enter your password", key="teacher_register_password")
-
-    teacher_pass_confirm = st.text_input("Confirm your password", type="password", placeholder="Confirm your password", key="teacher_register_password_confirm")
-
-    with st.container(key="teacher_auth_actions"):
-        btnc1, btnc2 = st.columns(2, gap="medium")
-        with btnc1:
-            if st.button("Register now", type="primary", icon=":material/passkey:", width="stretch"):
-                success, message = register_teacher(
-                    teacher_username,
-                    teacher_name,
-                    teacher_email,
-                    teacher_pass,
-                    teacher_pass_confirm,
-                )
-                if success:
-                    st.session_state.teacher_registration_message = message
+            with btnc2:
+                if st.button("Log in instead", type="secondary", icon=":material/passkey:", width="stretch"):
                     st.session_state.teacher_login_type = "login"
                     st.rerun()
-                else:
-                    st.error(message)
-
-        with btnc2:
-            if st.button("Log in instead", type="secondary", icon=":material/passkey:", width="stretch"):
-                st.session_state.teacher_login_type = "login"
-                st.rerun()
 
     footer_dashboard()
 

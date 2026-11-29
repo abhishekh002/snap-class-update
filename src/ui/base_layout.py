@@ -131,7 +131,7 @@ def style_background_dashboard():
             .stApp {
                 --sc-paper: #f5f3ec;
                 background-color: #f5f3ec !important;
-                background-image: radial-gradient(ellipse at 12% 8%, rgba(211,224,202,.48), transparent 34rem) !important;
+                background-image: none !important;
             }
 
             [data-testid="stHeader"] { background: transparent !important; }
@@ -206,7 +206,7 @@ def style_base_layout():
                 min-height: 2.65rem;
                 padding: .55rem 1.15rem !important;
                 border: 1.5px solid var(--sc-sage) !important;
-                border-radius: 999px !important;
+                border-radius: 9px !important;
                 background: #ffffff !important;
                 color: var(--sc-forest) !important;
                 font-weight: 600 !important;
@@ -235,14 +235,14 @@ def style_base_layout():
             .stButton > button[kind="secondary"],
             .stFormSubmitButton > button[kind="secondary"],
             .stButton button[data-testid="stBaseButton-secondary"] {
-                border-color: var(--sc-terracotta) !important;
-                background: var(--sc-terracotta) !important;
-                color: #ffffff !important;
+                border-color: #c9b996 !important;
+                background: #f8f5ed !important;
+                color: #5d674f !important;
             }
 
             .stButton > button[kind="tertiary"] {
-                border-color: var(--sc-sage) !important;
-                background: #e6ece1 !important;
+                border-color: #dedfd5 !important;
+                background: #f2f3ed !important;
                 color: var(--sc-forest) !important;
                 box-shadow: none;
             }
@@ -267,9 +267,9 @@ def style_base_layout():
 
             .stButton > button[kind="secondary"]:hover,
             .stButton button[data-testid="stBaseButton-secondary"]:hover {
-                border-color: #965b41 !important;
-                background: #965b41 !important;
-                color: #ffffff !important;
+                border-color: #a58b58 !important;
+                background: #f1ebdc !important;
+                color: #385844 !important;
             }
 
             .stButton > button:focus-visible,
@@ -280,9 +280,9 @@ def style_base_layout():
             }
 
             input, textarea, [data-baseweb="select"] > div {
-                border-color: #b9c8b4 !important;
-                border-radius: .75rem !important;
-                background-color: #ffffff !important;
+                border-color: #ded7c8 !important;
+                border-radius: 8px !important;
+                background-color: #fffefa !important;
             }
 
         </style>

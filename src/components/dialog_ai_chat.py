@@ -194,10 +194,136 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
             .st-key-smartclass_ai_workspace .stButton > button[kind="secondary"] {
                 background:rgba(36,58,51,.62); border:1px solid var(--sc-line); color:#e0e9df; border-radius:11px;
             }
+            /* Classic SmartClass palette shared with the dashboards. */
+            :root {
+                --sc-deep:#f5f3ec;
+                --sc-panel:#fffdf8;
+                --sc-panel-soft:#f8f5ed;
+                --sc-line:#ded7c8;
+                --sc-mint:#e5ece2;
+                --sc-lime:#a58b58;
+                --sc-copper:#8a7650;
+                --sc-text:#26382e;
+                --sc-muted:#65746a;
+            }
+            .stApp, [data-testid="stApp"], [data-testid="stAppViewContainer"] {
+                background:#f5f3ec !important;
+                color:#26382e !important;
+            }
+            .stApp p, .stApp label, .stApp [data-testid="stMarkdownContainer"] { color:#526457; }
+            div.st-key-smartclass_ai_canvas {
+                box-sizing:border-box;
+                width:min(1480px,calc(100% - 2rem));
+                margin:0 auto;
+                padding:12px;
+            }
+            div.st-key-smartclass_ai_sidebar,
+            div.st-key-smartclass_ai_workspace {
+                min-height:calc(100vh - 24px);
+                border:1px solid #ded7c8;
+                border-radius:14px;
+                background:#fffdf8;
+                box-shadow:0 7px 22px rgba(49,61,49,.05);
+            }
+            div.st-key-smartclass_ai_sidebar { padding:22px 20px; }
+            div.st-key-smartclass_ai_workspace { padding:26px clamp(20px,3vw,40px) 20px; }
+            .ai-brand { color:#8a7650; font-size:.68rem; letter-spacing:.14em; }
+            .ai-sidebar-title, .ai-workspace-title {
+                color:#26382e;
+                font-family:'Lora',Georgia,serif;
+                letter-spacing:-.025em;
+            }
+            .ai-sidebar-copy, .ai-workspace-copy { color:#65746a; }
+            .ai-section-label { color:#8a7650; }
+            .ai-status-pill {
+                border-color:#ded7c8;
+                border-radius:7px;
+                background:#f8f5ed;
+                color:#5d674f;
+            }
+            .ai-status-pill span { color:#55775d; }
+            .ai-learning-panel {
+                border:1px solid #ded7c8;
+                border-top:3px solid #a58b58;
+                border-radius:12px;
+                background:#f8f5ed;
+            }
+            .ai-learning-panel .panel-kicker { color:#8a7650; }
+            .ai-learning-panel .panel-title { color:#26382e; font-family:'Lora',Georgia,serif; }
+            .ai-learning-panel .panel-copy { color:#65746a; }
+            .ai-learning-panel .panel-tags span {
+                border-color:#e4dccb;
+                border-radius:7px;
+                background:#fffdf8;
+                color:#5d674f;
+            }
+            .st-key-smartclass_ai_sidebar .stButton > button,
+            .st-key-smartclass_ai_workspace .stButton > button {
+                min-height:2.65rem;
+                border:1px solid #c9b996;
+                border-radius:8px;
+                background:#f8f5ed;
+                color:#5d674f;
+                box-shadow:none;
+            }
+            .st-key-smartclass_ai_sidebar .stButton > button:hover,
+            .st-key-smartclass_ai_workspace .stButton > button:hover {
+                border-color:#a58b58;
+                background:#f1ebdc;
+                color:#385844;
+            }
+            .st-key-smartclass_ai_sidebar .stButton > button[kind="primary"],
+            .st-key-smartclass_ai_sidebar .stButton button[data-testid="stBaseButton-primary"] {
+                border-color:#385844;
+                background:#385844;
+                color:#fffefa;
+            }
+            .st-key-smartclass_ai_sidebar .stButton > button[kind="primary"]:hover { background:#294a36; color:#fffefa; }
+            .st-key-smartclass_ai_sidebar .stButton > button:disabled {
+                border-color:#ded7c8 !important;
+                background:#eeeae0 !important;
+                color:#747b70 !important;
+                opacity:1 !important;
+            }
+            .st-key-smartclass_ai_sidebar [data-baseweb="select"] > div {
+                border:1px solid #ded7c8;
+                border-radius:8px;
+                background:#fffefa;
+                color:#26382e;
+            }
+            .st-key-smartclass_ai_sidebar [data-testid="stFileUploader"] {
+                border:1px dashed #c9b996;
+                border-radius:10px;
+                background:#faf8f2;
+            }
+            .st-key-smartclass_ai_sidebar [data-testid="stTextArea"] textarea,
+            .st-key-smartclass_ai_workspace [data-testid="stChatInput"] textarea {
+                border:1px solid #ded7c8 !important;
+                border-radius:9px !important;
+                background:#fffefa !important;
+                color:#26382e !important;
+                caret-color:#385844 !important;
+            }
+            .st-key-smartclass_ai_sidebar [data-testid="stTextArea"] textarea::placeholder { color:#8a9187 !important; }
+            .st-key-smartclass_ai_sidebar [data-testid="stTextArea"] textarea:focus,
+            .st-key-smartclass_ai_workspace [data-testid="stChatInput"] textarea:focus {
+                border-color:#a58b58 !important;
+                box-shadow:0 0 0 1px rgba(165,139,88,.2) !important;
+            }
+            .st-key-smartclass_ai_sidebar [data-testid="stWidgetLabel"] p { color:#526457 !important; }
+            .st-key-smartclass_ai_workspace [data-testid="stChatMessage"] {
+                border:1px solid #e2dccf;
+                border-radius:12px;
+                background:#fffefa;
+                box-shadow:0 3px 10px rgba(49,61,49,.035);
+            }
             @media (max-width: 760px) {
-                div.st-key-smartclass_ai_canvas { padding:7px; }
-                div.st-key-smartclass_ai_sidebar { min-height:0; padding:17px; border-radius:17px; }
-                div.st-key-smartclass_ai_workspace { min-height:68vh; padding:19px 15px; border-radius:17px; }
+                div.st-key-smartclass_ai_canvas {
+                    width:min(540px,calc(100% - 1rem));
+                    padding:8px 0;
+                }
+                div.st-key-smartclass_ai_sidebar { min-height:0; padding:17px; border-radius:12px; }
+                div.st-key-smartclass_ai_workspace { min-height:68vh; padding:19px 15px; border-radius:12px; }
             }
         </style>
     """, unsafe_allow_html=True)
@@ -299,7 +425,7 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
                         st.session_state.pop("last_initial_prompt", None)
                         st.rerun()
 
-                st.caption("Powered by Gemini. Your SmartClass AI tutor is ready to help.")
+                st.caption("SmartClass AI is ready to help you learn and explore.")
 
                 pending_prompt = initial_prompt
                 if pending_prompt and st.session_state.get("last_initial_prompt") != pending_prompt:
