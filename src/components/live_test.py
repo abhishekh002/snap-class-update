@@ -274,19 +274,38 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         )
         return
 
-    st.markdown(f"#### {escape(attempt_session['title'])}")
-    st.caption(f"Topics: {', '.join(attempt_session.get('topics', []))}")
-    with st.form(f"submit_live_test_{test_id}_{student_key}"):
-        for index, question in enumerate(attempt_session["questions"]):
-            st.markdown(f"**{index + 1}. {question['question']}**")
-            st.radio(
-                "Choose one answer",
-                question["options"],
-                index=None,
-                key=f"live_answer_{test_id}_{student_key}_{index}",
-                label_visibility="collapsed",
-            )
-        submit = st.form_submit_button("Submit live test", type="primary")
+    st.markdown(
+        """<style>
+        .st-key-live_test_fullscreen {
+            position: fixed;
+            inset: 0;
+            z-index: 100000;
+            box-sizing: border-box;
+            overflow-y: auto;
+            padding: clamp(20px, 4vh, 48px) clamp(16px, 8vw, 120px) 48px;
+            background: #fff;
+        }
+        .st-key-live_test_fullscreen > div {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+    with st.container(key="live_test_fullscreen"):
+        st.markdown(f"#### {escape(attempt_session['title'])}")
+        st.caption(f"Topics: {', '.join(attempt_session.get('topics', []))}")
+        with st.form(f"submit_live_test_{test_id}_{student_key}"):
+            for index, question in enumerate(attempt_session["questions"]):
+                st.markdown(f"**{index + 1}. {question['question']}**")
+                st.radio(
+                    "Choose one answer",
+                    question["options"],
+                    index=None,
+                    key=f"live_answer_{test_id}_{student_key}_{index}",
+                    label_visibility="collapsed",
+                )
+            submit = st.form_submit_button("Submit live test", type="primary")
     if submit:
         try:
             result = finish_live_test(
