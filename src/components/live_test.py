@@ -208,7 +208,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         key=f"live_test_topics_{note['id']}",
         placeholder="For example: Photosynthesis, cellular respiration, energy transfer",
     )
-    schedule_col, deadline_col, duration_col, count_col = st.columns(4)
+    schedule_col, duration_col, count_col = st.columns(3)
     with schedule_col:
         test_date = st.date_input(
             "Test date",
@@ -227,27 +227,34 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
             "Duration (hours)", min_value=0.25, max_value=8.0, value=1.0,
             step=0.25, key=f"live_test_duration_{note['id']}"
         )
-    default_deadline = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE) + timedelta(
-        minutes=int(round(float(duration_hours) * 60))
-    )
-    with deadline_col:
-        deadline_date = st.date_input(
-            "Submission deadline date",
-            value=default_deadline.date(),
-            min_value=local_today,
-            key=f"live_test_deadline_date_{note['id']}",
-        )
-        deadline_time = st.time_input(
-            "Submission deadline time (India time)",
-            value=default_deadline.time().replace(tzinfo=None),
-            format="12h",
-            key=f"live_test_deadline_time_{note['id']}",
-        )
     with count_col:
         question_count = st.number_input(
             "AI question count", min_value=1, max_value=40, value=10,
             step=1, key=f"live_test_count_{note['id']}"
         )
+    default_deadline = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE) + timedelta(
+        minutes=int(round(float(duration_hours) * 60))
+    )
+    st.markdown("**Test availability end**")
+    deadline_date_col, deadline_time_col = st.columns(2)
+    with deadline_date_col:
+        deadline_date = st.date_input(
+            "End date",
+            value=default_deadline.date(),
+            min_value=local_today,
+            key=f"live_test_deadline_date_{note['id']}",
+        )
+    with deadline_time_col:
+        deadline_time = st.time_input(
+            "End time (India time)",
+            value=default_deadline.time().replace(tzinfo=None),
+            format="12h",
+            key=f"live_test_deadline_time_{note['id']}",
+        )
+    st.caption(
+        "Students can start and submit only before this date and time. "
+        "After it passes, students who did not take the test will see “You missed this test.”"
+    )
     generate_col, type_col, difficulty_col = st.columns(3)
     with type_col:
         question_mix = st.selectbox(
@@ -939,6 +946,15 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
             animation: none !important; transition: none !important;
         }
         .st-key-live_test_fullscreen > div { max-width: 1000px; margin: 0 auto; }
+        .st-key-live_test_fullscreen, .st-key-live_test_fullscreen * {
+            opacity: 1 !important; filter: none !important;
+        }
+        .st-key-live_test_fullscreen p, .st-key-live_test_fullscreen label,
+        .st-key-live_test_fullscreen textarea,
+        .st-key-live_test_fullscreen [data-testid="stMarkdownContainer"] {
+            color: #172033 !important;
+        }
+        .st-key-live_test_fullscreen textarea { background: #fff !important; }
         #live-test-question-palette { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 20px; }
         #live-test-question-palette button { border:1px solid #c7d2dc; border-radius:999px; padding:7px 12px; background:#f1f5f9; cursor:pointer; }
         .live-test-word-counter { margin:4px 0 12px; font-size:12px; color:#52606d; text-align:right; }
@@ -1138,8 +1154,7 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
                         st.rerun()
 
 
-@st.fragment(run_every="15s")
-def render_student_live_tests(notes: list[dict]) -> None:
+def _render_student_live_tests_body(notes: list[dict]) -> None:
     student = st.session_state.get("student_data") or {}
     student_id = student.get("student_id")
     st.markdown("### Live Tests")
@@ -1212,6 +1227,26 @@ def render_student_live_tests(notes: list[dict]) -> None:
             expanded=len(scheduled_groups) == 1 or has_active_attempt,
         ):
             _render_student_live_test_cards(note, tests, student_id)
+
+
+@st.fragment(run_every="15s")
+def _render_student_live_tests_with_refresh(notes: list[dict]) -> None:
+    _render_student_live_tests_body(notes)
+
+
+@st.fragment
+def _render_student_live_tests_without_refresh(notes: list[dict]) -> None:
+    _render_student_live_tests_body(notes)
+
+
+def render_student_live_tests(notes: list[dict]) -> None:
+    student = st.session_state.get("student_data") or {}
+    student_id = student.get("student_id")
+    if student_id is not None and _active_live_test_ids(student_id):
+        # A timed rerun while answering can dim the page and interrupt entry.
+        _render_student_live_tests_without_refresh(notes)
+    else:
+        _render_student_live_tests_with_refresh(notes)
 
 
 def render_live_test_tab(note: dict, note_text: str = "") -> None:

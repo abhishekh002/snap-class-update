@@ -5,7 +5,8 @@
     <style>
       body { font: 14px 'Open Sans', Arial, sans-serif; color: #121212; margin: 0; }
       .box { border: 1px solid #dedede; border-radius: 4px; padding: 12px; background: #fff; }
-      video { display: none; }
+      /* Keep the camera decoding frames for AI checks, but never show its preview. */
+      video { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; z-index: -1; }
       button { margin-top: 10px; padding: 9px 14px; border: 1px solid #ffe165; border-radius: 3px; background: #ffe165; color: #121212; font-weight: 700; cursor: pointer; }
       button:disabled { opacity: .55; cursor: default; }
       #status { margin: 8px 0 0; }
@@ -480,8 +481,8 @@
               delegate: "CPU"
             },
             runningMode: "VIDEO",
-            scoreThreshold: 0.45,
-            maxResults: 8
+            scoreThreshold: 0.2,
+            maxResults: 15
           });
           if (stopped) { stopMonitoring(); return; }
 
@@ -492,6 +493,9 @@
           let movementHits = 0;
           let prohibitedObjectHits = 0;
           let lastObjectCheckAt = 0;
+          let bodyMovementHits = 0;
+          let torsoBaselineSamples = 0;
+          const referenceTorso = { x: null, y: null };
           let missingFaceSince = null;
           let lastVideoTime = -1;
           const startTime = Date.now();
@@ -552,12 +556,13 @@
               const prohibited = (objectResult.detections || []).find(detection => {
                 const label = detection.categories?.[0]?.categoryName?.toLowerCase() || "";
                 const score = detection.categories?.[0]?.score || 0;
-                return score >= 0.45 && ["cell phone", "mobile phone", "book", "remote"].includes(label);
+                const minScore = label === "cell phone" || label === "mobile phone" ? 0.22 : 0.38;
+                return score >= minScore && ["cell phone", "mobile phone", "book", "remote"].includes(label);
               });
               prohibitedObjectHits = prohibited
                 ? prohibitedObjectHits + 1
-                : Math.max(0, prohibitedObjectHits - 1);
-              if (prohibitedObjectHits >= 3) {
+                : Math.max(0, prohibitedObjectHits - 0.5);
+              if (prohibitedObjectHits >= 2.5) {
                 const label = prohibited.categories?.[0]?.categoryName || "prohibited item";
                 reportDisturbance(`${label} detected in the camera view`);
                 prohibitedObjectHits = 0;
@@ -570,6 +575,30 @@
             if (poses.length > 1) {
               reportDisturbance("Another person detected");
               return;
+            }
+            const pose = poses[0];
+            const leftShoulder = pose?.[11];
+            const rightShoulder = pose?.[12];
+            const shouldersVisible = leftShoulder && rightShoulder
+              && (leftShoulder.visibility ?? 0) > 0.45
+              && (rightShoulder.visibility ?? 0) > 0.45;
+            if (shouldersVisible) {
+              const torsoX = (leftShoulder.x + rightShoulder.x) / 2;
+              const torsoY = (leftShoulder.y + rightShoulder.y) / 2;
+              if (baselineFrames < 20 && torsoBaselineSamples < 20) {
+                referenceTorso.x = (referenceTorso.x ?? 0) + torsoX / 20;
+                referenceTorso.y = (referenceTorso.y ?? 0) + torsoY / 20;
+                torsoBaselineSamples++;
+              } else if (active && referenceTorso.x !== null) {
+                const shifted = Math.hypot(torsoX - referenceTorso.x, torsoY - referenceTorso.y) > 0.16;
+                bodyMovementHits = shifted ? bodyMovementHits + 1 : Math.max(0, bodyMovementHits - 2);
+                if (bodyMovementHits >= 18) {
+                  reportDisturbance("Sustained body movement detected");
+                  referenceTorso.x = torsoX;
+                  referenceTorso.y = torsoY;
+                  bodyMovementHits = 0;
+                }
+              }
             }
             if (faces.length === 0) {
               if (active && Date.now() - startTime > 3000) {
@@ -622,14 +651,14 @@
 
             // Small posture shifts are normal. Only a sustained turn away from
             // the screen or sustained downward look can trigger a warning.
-            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.32
-              || Math.abs(headPitch - reference.pitch) > 0.42
+            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.26
+              || Math.abs(headPitch - reference.pitch) > 0.34
               || (Number.isFinite(gazeX) && Number.isFinite(referenceGaze.x)
-                && Math.abs(gazeX - referenceGaze.x) > 0.24);
+                && Math.abs(gazeX - referenceGaze.x) > 0.20);
             movementHits = lookingAway
               ? movementHits + 1
               : Math.max(0, movementHits - 2);
-            if (movementHits >= 30) {
+            if (movementHits >= 18) {
               reportDisturbance("Sustained head turn or looking away detected");
               // Recalibrate to the new neutral direction so a harmless glance
               // does not keep triggering warnings while the student faces still.
