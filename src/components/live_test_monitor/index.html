@@ -238,10 +238,10 @@
             const crossingRate = crossings / samples.length;
             // Sustained mic-level speech/noise catches short utterances even
             // when browser speech recognition misses them or is offline.
-            const voiceLikeActivity = rms > 0.028 && crossingRate > 0.015 && crossingRate < 0.32;
+            const voiceLikeActivity = rms > 0.018 && crossingRate > 0.015 && crossingRate < 0.32;
             if (voiceLikeActivity) {
               voiceActivitySince ??= Date.now();
-              if (Date.now() - voiceActivitySince >= 750) {
+              if (Date.now() - voiceActivitySince >= 800) {
                 reportDisturbance("Voice or sustained sound detected by microphone");
                 voiceActivitySince = Date.now();
               }
@@ -481,7 +481,7 @@
               delegate: "CPU"
             },
             runningMode: "VIDEO",
-            scoreThreshold: 0.2,
+            scoreThreshold: 0.3,
             maxResults: 5
           });
           if (stopped) { stopMonitoring(); return; }
@@ -556,13 +556,13 @@
               const prohibited = (objectResult.detections || []).find(detection => {
                 const label = detection.categories?.[0]?.categoryName?.toLowerCase() || "";
                 const score = detection.categories?.[0]?.score || 0;
-                const minScore = label === "cell phone" || label === "mobile phone" ? 0.22 : 0.38;
+                const minScore = label === "cell phone" || label === "mobile phone" ? 0.3 : 0.45;
                 return score >= minScore && ["cell phone", "mobile phone", "book", "remote"].includes(label);
               });
               prohibitedObjectHits = prohibited
                 ? prohibitedObjectHits + 1
                 : Math.max(0, prohibitedObjectHits - 0.5);
-              if (prohibitedObjectHits >= 2) {
+              if (prohibitedObjectHits >= 3) {
                 const label = prohibited.categories?.[0]?.categoryName || "prohibited item";
                 reportDisturbance(`${label} detected in the camera view`);
                 prohibitedObjectHits = 0;
@@ -590,9 +590,9 @@
                 referenceTorso.y = (referenceTorso.y ?? 0) + torsoY / 20;
                 torsoBaselineSamples++;
               } else if (active && referenceTorso.x !== null) {
-                const shifted = Math.hypot(torsoX - referenceTorso.x, torsoY - referenceTorso.y) > 0.16;
+                const shifted = Math.hypot(torsoX - referenceTorso.x, torsoY - referenceTorso.y) > 0.18;
                 bodyMovementHits = shifted ? bodyMovementHits + 1 : Math.max(0, bodyMovementHits - 2);
-                if (bodyMovementHits >= 18) {
+                if (bodyMovementHits >= 22) {
                   reportDisturbance("Sustained body movement detected");
                   referenceTorso.x = torsoX;
                   referenceTorso.y = torsoY;
@@ -651,14 +651,14 @@
 
             // Small posture shifts are normal. Only a sustained turn away from
             // the screen or sustained downward look can trigger a warning.
-            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.26
-              || Math.abs(headPitch - reference.pitch) > 0.34
+            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.30
+              || Math.abs(headPitch - reference.pitch) > 0.38
               || (Number.isFinite(gazeX) && Number.isFinite(referenceGaze.x)
-                && Math.abs(gazeX - referenceGaze.x) > 0.20);
+                && Math.abs(gazeX - referenceGaze.x) > 0.24);
             movementHits = lookingAway
               ? movementHits + 1
               : Math.max(0, movementHits - 2);
-            if (movementHits >= 18) {
+            if (movementHits >= 22) {
               reportDisturbance("Sustained head turn or looking away detected");
               // Recalibrate to the new neutral direction so a harmless glance
               // does not keep triggering warnings while the student faces still.
@@ -693,7 +693,7 @@
               const recognizedText = transcript.replace(/[^\p{L}\p{N}]/gu, "");
               // Interim transcripts arrive before a phrase is finalized, which
               // helps catch brief or quiet speech sooner. Ignore punctuation-only noise.
-              if (recognizedText.length >= 2) {
+              if (recognizedText.length >= 3) {
                 reportDisturbance("Speech detected");
                 return;
               }
