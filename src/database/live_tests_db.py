@@ -44,6 +44,13 @@ def _get_test(test_id: str, client=None) -> dict:
     return response.data[0]
 
 
+def _question_points(question: dict) -> float:
+    points = question.get("points", 1)
+    if isinstance(points, bool) or not isinstance(points, (int, float)) or not (0.5 <= points <= 100):
+        raise ValueError("Each live-test question must be worth between 0.5 and 100 marks.")
+    return float(points)
+
+
 def create_live_test(
     *, note: dict, title: str, topics: list[str], scheduled_start: datetime,
     duration_minutes: int, questions: list[dict]
@@ -55,6 +62,8 @@ def create_live_test(
         raise ValueError("Add a title, topics, and at least three test questions.")
     if not 5 <= duration_minutes <= 480:
         raise ValueError("The test duration must be between 5 minutes and 8 hours.")
+    for question in questions:
+        _question_points(question)
     if scheduled_start.tzinfo is None:
         raise ValueError("Choose a date and time for the test.")
     if scheduled_start.astimezone(timezone.utc) <= _now():
@@ -109,12 +118,22 @@ def get_teacher_live_test_attempts(test_id: str) -> list[dict]:
         raise PermissionError("You can only view results for your own live tests.")
     response = (
         client.table("course_live_test_attempts")
-        .select("id,student_id,status,started_at,submitted_at,score,cancel_reason")
+        .select("id,student_id,status,started_at,submitted_at,score,answers,cancel_reason")
         .eq("test_id", test_id)
         .order("started_at")
         .execute()
     )
     attempts = response.data or []
+    questions = test.get("questions", [])
+    total_points = sum(_question_points(question) for question in questions)
+    for attempt in attempts:
+        attempt["points_total"] = total_points
+        attempt["points_earned"] = sum(
+            _question_points(question)
+            for index, question in enumerate(questions)
+            if index < len(attempt.get("answers") or [])
+            and attempt["answers"][index] == question.get("answer_index")
+        )
     ids = [attempt["student_id"] for attempt in attempts]
     if ids:
         students = (
@@ -215,7 +234,11 @@ def begin_live_test(test_id: str, student_id: int | str) -> dict:
         attempt = created.data[0]
 
     safe_questions = [
-        {"question": item["question"], "options": item["options"]}
+        {
+            "question": item["question"],
+            "options": item["options"],
+            "points": item.get("points", 1),
+        }
         for item in test.get("questions", [])
     ]
     return {
@@ -260,15 +283,16 @@ def finish_live_test(
     final_status = "expired" if now >= end and status == "submitted" else status
     questions = test.get("questions", [])
     clean_answers = []
-    correct_count = 0
+    points_earned = 0.0
+    total_points = sum(_question_points(question) for question in questions)
     for index, question in enumerate(questions):
         answer = answers[index] if index < len(answers) else None
         if not isinstance(answer, int) or isinstance(answer, bool) or not 0 <= answer < 4:
             answer = None
         clean_answers.append(answer)
         if answer == question.get("answer_index"):
-            correct_count += 1
-    score = round(100 * correct_count / len(questions), 2) if questions and final_status == "submitted" else None
+            points_earned += _question_points(question)
+    score = round(100 * points_earned / total_points, 2) if total_points and final_status == "submitted" else None
     payload = {
         "status": final_status,
         "submitted_at": now.isoformat(),

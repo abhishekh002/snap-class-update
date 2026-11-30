@@ -393,7 +393,7 @@ def _teacher_note_live_test_dialog(note: dict):
         "1. Enter a title and topics. Questions are generated from the course note "
         "text when it can be read.\n"
         "2. Choose the start date, India time, duration, and question count.\n"
-        "3. Generate questions, review and edit every question and answer key, then publish.\n\n"
+        "3. Generate questions, review every question and answer key, set each question's points, then publish.\n\n"
         "Published tests appear in the student dashboard under **Live Tests**, "
         "between **Assessments** and **Learning Hub**."
     )
@@ -542,7 +542,7 @@ def teacher_tab_live_tests():
     )
     st.info(
         "Choose a course note to begin. Enter the topics and schedule, generate "
-        "the questions, review every question and answer key, then publish. "
+        "the questions, review every question and answer key, set the points for each question, then publish. "
         "Students will see published tests in their Live Tests dashboard."
     )
     st.caption(
@@ -608,7 +608,11 @@ def teacher_tab_live_tests():
                                     {
                                         "Student": row.get("student_name", "Student"),
                                         "Status": row.get("status"),
-                                        "Mark": f"{row['score']}%" if row.get("score") is not None else "—",
+                                        "Mark": (
+                                            f"{row['points_earned']:g} / {row['points_total']:g} marks "
+                                            f"({row['score']}%)"
+                                            if row.get("score") is not None else "—"
+                                        ),
                                         "Submitted": row.get("submitted_at"),
                                     }
                                     for row in attempts

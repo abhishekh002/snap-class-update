@@ -46,6 +46,8 @@
       let testEndAt = null;
       let warningToast;
       let warningToastTimer;
+      let timerPill;
+      let onParentTestSubmit;
 
       const showWarning = message => {
         if (!parentDocument) return;
@@ -84,10 +86,12 @@
         if (displayStream) displayStream.getTracks().forEach(track => track.stop());
         if (stream) stream.getTracks().forEach(track => track.stop());
         if (warningToast) warningToast.remove();
+        if (timerPill) timerPill.remove();
         clearTimeout(warningToastTimer);
         if (parentDocument) {
           if (onPageVisibilityChange) parentDocument.removeEventListener("visibilitychange", onPageVisibilityChange);
           if (onFullscreenChange) parentDocument.removeEventListener("fullscreenchange", onFullscreenChange);
+          if (onParentTestSubmit) parentDocument.removeEventListener("submit", onParentTestSubmit, true);
           if (parentDocument.fullscreenElement) parentDocument.exitFullscreen().catch(() => {});
         }
         if (parentWindow) {
@@ -203,6 +207,12 @@
           parentWindow.addEventListener("blur", onParentWindowBlur);
           parentWindow.addEventListener("pagehide", onParentPageHide);
           parentDocument.addEventListener("fullscreenchange", onFullscreenChange);
+          onParentTestSubmit = event => {
+            if (event.target?.closest?.(".st-key-live_test_fullscreen form")) {
+              stopMonitoring();
+            }
+          };
+          parentDocument.addEventListener("submit", onParentTestSubmit, true);
 
           video.srcObject = stream;
           await video.play();
@@ -253,15 +263,31 @@
             active = true;
             starting = false;
             status.textContent = "Camera, face tracking, and voice checks passed. Your test is opening…";
+            timerPill = parentDocument.createElement("div");
+            timerPill.setAttribute("role", "timer");
+            timerPill.setAttribute("aria-live", "off");
+            Object.assign(timerPill.style, {
+              position: "fixed", top: "18px", right: "22px", zIndex: "2147483646",
+              padding: "12px 18px", borderRadius: "12px", background: "#102a43",
+              color: "#fff", boxShadow: "0 4px 18px #0003",
+              font: "700 18px/1.2 Arial, sans-serif", letterSpacing: "0.02em",
+              pointerEvents: "none"
+            });
+            parentDocument.body.appendChild(timerPill);
             send("active");
-            countdownTimer = setInterval(() => {
+            const updateCountdown = () => {
               const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
               if (remaining <= 0) {
                 cancel("scheduled test time is over", "expired");
                 return;
               }
+              const minutes = Math.floor(remaining / 60);
+              const seconds = String(remaining % 60).padStart(2, "0");
+              timerPill.textContent = `Time left ${minutes}:${seconds}`;
               status.textContent = monitoringStatus(remaining);
-            }, 1000);
+            };
+            updateCountdown();
+            countdownTimer = setInterval(updateCountdown, 1000);
           };
 
           const runFaceCheck = () => {

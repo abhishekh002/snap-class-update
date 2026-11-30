@@ -37,7 +37,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
     st.markdown("#### Schedule an AI-generated course test")
     st.caption(
         "AI creates multiple-choice questions from the course note and selected topics. "
-        "Review and edit each question and answer key before publishing."
+        "Review and edit each question, answer key, and point value before publishing."
     )
     now_local = datetime.now(LOCAL_TIMEZONE)
     local_today = now_local.date()
@@ -135,11 +135,20 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                     value=question.get("explanation", ""),
                     key=f"{question_key}_explanation",
                 )
+                points = st.number_input(
+                    "Marks for this question",
+                    min_value=0.5,
+                    max_value=100.0,
+                    value=float(question.get("points", 1)),
+                    step=0.5,
+                    key=f"{question_key}_points",
+                )
                 reviewed_questions.append({
                     "question": question_text.strip(),
                     "options": [option.strip() for option in options],
                     "answer_index": "ABCD".index(correct_label),
                     "explanation": explanation.strip(),
+                    "points": points,
                 })
 
         local_start = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE)
@@ -208,7 +217,11 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                         {
                             "Student": row.get("student_name", "Student"),
                             "Status": row["status"],
-                            "Score": row.get("score"),
+                            "Score": (
+                                f"{row['points_earned']:g} / {row['points_total']:g} marks "
+                                f"({row['score']}%)"
+                                if row.get("score") is not None else None
+                            ),
                             "Started": row.get("started_at"),
                             "Finished": row.get("submitted_at"),
                             "Cancellation": row.get("cancel_reason"),
@@ -300,14 +313,22 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         st.caption(f"Topics: {', '.join(attempt_session.get('topics', []))}")
         with st.form(f"submit_live_test_{test_id}_{student_key}"):
             for index, question in enumerate(attempt_session["questions"]):
-                st.markdown(f"**{index + 1}. {question['question']}**")
-                st.radio(
-                    "Choose one answer",
-                    question["options"],
-                    index=None,
-                    key=f"live_answer_{test_id}_{student_key}_{index}",
-                    label_visibility="collapsed",
-                )
+                with st.container(border=True):
+                    prompt_col, points_col = st.columns([0.82, 0.18])
+                    prompt_col.markdown(f"**{index + 1}. {question['question']}**")
+                    points = float(question.get("points", 1))
+                    points_col.markdown(
+                        f"<div style='text-align:right'><strong>{points:g} "
+                        f"{'mark' if points == 1 else 'marks'}</strong></div>",
+                        unsafe_allow_html=True,
+                    )
+                    st.radio(
+                        "Choose one answer",
+                        question["options"],
+                        index=None,
+                        key=f"live_answer_{test_id}_{student_key}_{index}",
+                        label_visibility="collapsed",
+                    )
             submit = st.form_submit_button("Submit live test", type="primary")
     if submit:
         try:
