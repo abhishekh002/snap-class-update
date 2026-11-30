@@ -4,6 +4,7 @@ from html import escape
 from src.database.notes_db import get_note_download, get_notes_for_student
 from src.components.dialog_ai_chat import open_ai_chat_dialog, open_ai_learning_dialog
 from src.components.dialog_interactive_reader import interactive_reader_dialog
+from src.components.live_test import render_student_live_tests
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.gpa_forecaster import render_gpa_forecaster
 from src.components.study_buddy_matcher import render_study_buddy_matcher
@@ -232,11 +233,13 @@ def student_dashboard():
             st.rerun()
 
     with st.container(key="student_dashboard_nav"):
-        nav_subjects, nav_assessments, nav_learning = st.columns(3, gap="small")
+        nav_subjects, nav_assessments, nav_live_tests, nav_learning = st.columns(4, gap="small")
         with nav_subjects:
             _student_nav_button("Enrolled Subjects", "subjects", main_nav_key, st.session_state[main_nav_key], ":material/menu_book:")
         with nav_assessments:
             _student_nav_button("Assessments", "assessments", main_nav_key, st.session_state[main_nav_key], ":material/assignment:")
+        with nav_live_tests:
+            _student_nav_button("Live Tests", "live_tests", main_nav_key, st.session_state[main_nav_key], ":material/timer:")
         with nav_learning:
             _student_nav_button("Learning Hub", "learning", main_nav_key, st.session_state[main_nav_key], ":material/auto_stories:")
 
@@ -388,6 +391,9 @@ def student_dashboard():
                             st.info(
                                 "Open this subject's course notes to access the assessment."
                             )
+
+    if st.session_state[main_nav_key] == "live_tests":
+        render_student_live_tests(student_notes)
 
     if st.session_state[main_nav_key] == "subjects":
         subject_heading, enroll_action = st.columns([3, 1], vertical_alignment="center")

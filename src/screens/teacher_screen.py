@@ -2,10 +2,16 @@
 import time
 import mimetypes
 from html import escape
+from src.ai.document_reader import extract_document_text
 from src.database.notes_db import get_note_download, get_notes_for_teacher, delete_note
+from src.database.live_tests_db import (
+    get_teacher_live_test_attempts,
+    get_teacher_live_tests,
+)
 from src.components.dialog_upload_note import upload_note_dialog
 from src.components.dialog_blackboard_digitizer import blackboard_digitizer_dialog
 from src.components.assessment_flow import render_assessment_tab
+from src.components.live_test import render_live_test_tab
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
 
@@ -160,6 +166,7 @@ def teacher_dashboard():
         "take_attendance": "Take Attendance",
         "manage_subjects": "Manage Subjects",
         "attendance_records": "Attendance Records",
+        "live_tests": "Live Tests",
         "course_notes": "Course Notes",
     }
     current_tab = st.session_state.get("current_teacher_tab")
@@ -263,6 +270,7 @@ def teacher_dashboard():
             .st-key-take_attendance button,
             .st-key-manage_subjects button,
             .st-key-attendance_records button,
+            .st-key-live_tests button,
             .st-key-course_notes button {
                 min-height: 3.15rem;
                 padding: .55rem .65rem !important;
@@ -270,6 +278,7 @@ def teacher_dashboard():
             .st-key-take_attendance button p,
             .st-key-manage_subjects button p,
             .st-key-attendance_records button p,
+            .st-key-live_tests button p,
             .st-key-course_notes button p {
                 width: auto !important;
                 max-width: none !important;
@@ -282,6 +291,7 @@ def teacher_dashboard():
                 .st-key-take_attendance button p,
                 .st-key-manage_subjects button p,
                 .st-key-attendance_records button p,
+                .st-key-live_tests button p,
                 .st-key-course_notes button p {
                     white-space: normal !important;
                     line-height: 1.15;
@@ -291,7 +301,7 @@ def teacher_dashboard():
     """, unsafe_allow_html=True)
 
     with st.container(key="teacher_dashboard_tabs"):
-        tab1, tab2, tab3, tab4 = st.columns(4, gap="small")
+        tab1, tab2, tab3, tab4, tab5 = st.columns(5, gap="small")
         with tab1:
             type1 = "primary" if st.session_state.current_teacher_tab == "take_attendance" else 'tertiary'
             if st.button("Take Attendance", width="stretch", type=type1, icon=":material/fact_check:", key="take_attendance"):
@@ -308,8 +318,13 @@ def teacher_dashboard():
                 st.session_state.current_teacher_tab = "attendance_records"
                 st.rerun()
         with tab4:
-            type4 = "primary" if st.session_state.current_teacher_tab == "course_notes" else 'tertiary'
-            if st.button("Course Notes", width="stretch", type=type4, icon=":material/folder_shared:", key="course_notes"):
+            type4 = "primary" if st.session_state.current_teacher_tab == "live_tests" else 'tertiary'
+            if st.button("Live Tests", width="stretch", type=type4, icon=":material/timer:", key="live_tests"):
+                st.session_state.current_teacher_tab = "live_tests"
+                st.rerun()
+        with tab5:
+            type5 = "primary" if st.session_state.current_teacher_tab == "course_notes" else 'tertiary'
+            if st.button("Course Notes", width="stretch", type=type5, icon=":material/folder_shared:", key="course_notes"):
                 st.session_state.current_teacher_tab = "course_notes"
                 st.rerun()
     with st.container(key="teacher_dashboard_content"):
@@ -320,6 +335,8 @@ def teacher_dashboard():
             teacher_tab_manage_subjects()
         if st.session_state.current_teacher_tab == "attendance_records":
             teacher_tab_attendance_records()
+        if st.session_state.current_teacher_tab == "live_tests":
+            teacher_tab_live_tests()
         if st.session_state.current_teacher_tab == "course_notes":
             teacher_tab_course_notes()
     footer_dashboard()
@@ -369,6 +386,40 @@ def _teacher_note_assessment_dialog(note: dict):
     render_assessment_tab(note)
 
 
+@st.dialog("Course Live Test", width="large")
+def _teacher_note_live_test_dialog(note: dict):
+    st.markdown("#### Set up a live test for this course note")
+    st.markdown(
+        "1. Enter a title and topics. Questions are generated from the course note "
+        "text when it can be read.\n"
+        "2. Choose the start date, India time, duration, and question count.\n"
+        "3. Generate questions, review and edit every question and answer key, then publish.\n\n"
+        "Published tests appear in the student dashboard under **Live Tests**, "
+        "between **Assessments** and **Learning Hub**."
+    )
+    source_key = f"live_test_source_text_{note['id']}"
+    if source_key not in st.session_state:
+        note_text = note.get("description") or ""
+        try:
+            download = get_note_download(note)
+        except (APIError, PermissionError, RuntimeError, StorageApiError, OSError) as error:
+            st.warning(f"Could not read the attached course file; generation will use the note summary and topics. {error}")
+        else:
+            if download:
+                file_bytes, file_name = download
+                try:
+                    attachment_text = extract_document_text(file_name, file_bytes)
+                except ValueError as error:
+                    if not note_text:
+                        st.warning(f"The attachment could not provide readable text: {error}")
+                else:
+                    note_text = f"{note_text}\n\n{attachment_text}".strip()
+        st.session_state[source_key] = note_text
+    else:
+        note_text = st.session_state[source_key]
+    render_live_test_tab(note, note_text)
+
+
 def teacher_tab_course_notes():
     teacher_id = st.session_state.teacher_data.get("teacher_id", st.session_state.teacher_data.get("id"))
     _teacher_section_header(
@@ -412,6 +463,12 @@ def teacher_tab_course_notes():
         st.info("You haven't uploaded any notes yet. Use Upload Course Notes or Blackboard-to-Notes Auto-Digitizer above to get started.")
         return
 
+    st.info(
+        "To schedule a test, find its course note below and choose **Live Test**. "
+        "Review the AI-generated questions before publishing; students will find "
+        "published tests in their Live Tests dashboard."
+    )
+
     subjects_map = {}
     for n in notes:
         s_name = n.get("subject_name", "General")
@@ -430,6 +487,8 @@ def teacher_tab_course_notes():
                 with c_action:
                     if st.button("Assessment", key=f"assessment_teacher_{note['id']}", width="stretch", icon=":material/assignment:"):
                         _teacher_note_assessment_dialog(note)
+                    if st.button("Live Test", key=f"live_test_teacher_{note['id']}", width="stretch", icon=":material/timer:"):
+                        _teacher_note_live_test_dialog(note)
                     try:
                         download = get_note_download(note)
                     except (APIError, RuntimeError, StorageApiError) as error:
@@ -470,6 +529,110 @@ def teacher_tab_course_notes():
                                 st.rerun()
                             else:
                                 st.error("This note could not be found or is not yours to delete.")
+
+
+def teacher_tab_live_tests():
+    teacher_id = st.session_state.teacher_data.get(
+        "teacher_id", st.session_state.teacher_data.get("id")
+    )
+    _teacher_section_header(
+        "Course Live Tests",
+        "Create, schedule, and review AI-generated tests linked to your course notes.",
+        "Teacher tools",
+    )
+    st.info(
+        "Choose a course note to begin. Enter the topics and schedule, generate "
+        "the questions, review every question and answer key, then publish. "
+        "Students will see published tests in their Live Tests dashboard."
+    )
+    st.caption(
+        "AI generates the multiple-choice questions. Submitted tests are marked "
+        "automatically against the answer key you reviewed, and scores appear below."
+    )
+    try:
+        notes = get_notes_for_teacher(teacher_id)
+    except (APIError, PermissionError, RuntimeError) as error:
+        st.error(f"Could not load course notes for live tests: {error}")
+        return
+    if not notes:
+        st.info("Upload a course note first, then return here to schedule its live test.")
+        return
+
+    notes_by_subject = {}
+    for note in notes:
+        notes_by_subject.setdefault(note.get("subject_name", "General"), []).append(note)
+    for subject_name, subject_notes in notes_by_subject.items():
+        st.markdown(f"#### {escape(str(subject_name))}")
+        for note in subject_notes:
+            with st.container(border=True):
+                note_column, action_column = st.columns([4, 1], vertical_alignment="center")
+                with note_column:
+                    st.markdown(f"**{escape(str(note.get('title') or 'Untitled course note'))}**")
+                    if note.get("description"):
+                        st.caption(note["description"])
+                    st.caption(
+                        f"Uploaded: {note.get('created_at', '')} · "
+                        f"{note.get('file_size_kb', 0)} KB"
+                    )
+                with action_column:
+                    if st.button(
+                        "Schedule / Manage",
+                        key=f"teacher_live_test_dashboard_{note['id']}",
+                        icon=":material/timer:",
+                        width="stretch",
+                    ):
+                        _teacher_note_live_test_dialog(note)
+
+                try:
+                    tests = get_teacher_live_tests(str(note["id"]))
+                except (APIError, PermissionError, RuntimeError) as error:
+                    st.error(f"Could not load test results for this note: {error}")
+                    continue
+
+                for test in tests:
+                    with st.expander(f"{test['title']} · {test['scheduled_start']}"):
+                        st.write(f"Topics: {', '.join(test.get('topics') or [])}")
+                        try:
+                            attempts = get_teacher_live_test_attempts(str(test["id"]))
+                        except (APIError, PermissionError, RuntimeError) as error:
+                            st.error(f"Could not load student marks: {error}")
+                            continue
+                        submitted = [row for row in attempts if row.get("status") == "submitted"]
+                        if submitted:
+                            st.success(
+                                f"{len(submitted)} submitted test"
+                                f"{'s' if len(submitted) != 1 else ''} · marks saved"
+                            )
+                            st.dataframe(
+                                [
+                                    {
+                                        "Student": row.get("student_name", "Student"),
+                                        "Status": row.get("status"),
+                                        "Mark": f"{row['score']}%" if row.get("score") is not None else "—",
+                                        "Submitted": row.get("submitted_at"),
+                                    }
+                                    for row in attempts
+                                ],
+                                hide_index=True,
+                                width="stretch",
+                            )
+                        elif attempts:
+                            st.info("Students have started, but no tests have been submitted yet.")
+                            st.dataframe(
+                                [
+                                    {
+                                        "Student": row.get("student_name", "Student"),
+                                        "Status": row.get("status"),
+                                        "Mark": "—",
+                                        "Submitted": row.get("submitted_at"),
+                                    }
+                                    for row in attempts
+                                ],
+                                hide_index=True,
+                                width="stretch",
+                            )
+                        else:
+                            st.caption("No students have started this live test yet.")
 
 
 def teacher_tab_take_attendance():

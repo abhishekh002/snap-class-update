@@ -1,0 +1,256 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { font: 14px 'Open Sans', Arial, sans-serif; color: #121212; margin: 0; }
+      .box { border: 1px solid #dedede; border-radius: 4px; padding: 12px; background: #fff; }
+      video { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 3px; background: #121212; }
+      button { margin-top: 10px; padding: 9px 14px; border: 1px solid #ffe165; border-radius: 3px; background: #ffe165; color: #121212; font-weight: 700; cursor: pointer; }
+      button:disabled { opacity: .55; cursor: default; }
+      #status { margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <video id="preview" autoplay muted playsinline></video>
+      <p id="status">Start the monitored test to enable your camera and microphone.</p>
+      <button id="start">Start monitored test</button>
+    </div>
+    <script type="module">
+      const video = document.getElementById("preview");
+      const status = document.getElementById("status");
+      const start = document.getElementById("start");
+      let stream;
+      let recognizer;
+      let landmarker;
+      let poseLandmarker;
+      let active = false;
+      let stopped = false;
+      let motionTimer;
+      let countdownTimer;
+      let testEndAt = null;
+
+      const send = (state, reason = "") => window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setComponentValue",
+        value: { state, reason, updated_at: Date.now() }
+      }, "*");
+
+      const stopMonitoring = () => {
+        stopped = true;
+        if (motionTimer) clearInterval(motionTimer);
+        if (countdownTimer) clearInterval(countdownTimer);
+        if (recognizer) { try { recognizer.stop(); } catch (_) {} }
+        if (landmarker) { try { landmarker.close(); } catch (_) {} }
+        if (poseLandmarker) { try { poseLandmarker.close(); } catch (_) {} }
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+      };
+
+      const cancel = (reason, state = "cancelled") => {
+        if (!active || stopped) return;
+        active = false;
+        stopMonitoring();
+        status.textContent = state === "expired" ? "Test time is over." : `Test cancelled: ${reason}.`;
+        start.disabled = true;
+        send(state, reason);
+      };
+
+      window.addEventListener("message", event => {
+        if (event.data?.type !== "streamlit:render") return;
+        const args = event.data.args || {};
+        if (args.end_at) testEndAt = Date.parse(args.end_at);
+      });
+      window.addEventListener("streamlit:render", event => {
+        const args = event.detail?.args || {};
+        if (args.end_at) testEndAt = Date.parse(args.end_at);
+      });
+      window.parent.postMessage({
+        isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1
+      }, "*");
+      window.parent.postMessage({
+        isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: 390
+      }, "*");
+
+      start.addEventListener("click", async () => {
+        start.disabled = true;
+        status.textContent = "Starting camera, speech recognition, and AI body tracking…";
+        try {
+          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (!SpeechRecognition) {
+            throw new Error("Speech recognition is unavailable in this browser. Use a recent version of Chrome or Edge.");
+          }
+
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          video.srcObject = stream;
+          await video.play();
+
+          status.textContent = "Loading the on-device face and body movement models…";
+          const { FilesetResolver, FaceLandmarker, PoseLandmarker } = await import(
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/vision_bundle.mjs"
+          );
+          const vision = await FilesetResolver.forVisionTasks(
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm"
+          );
+          landmarker = await FaceLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+              delegate: "GPU"
+            },
+            runningMode: "VIDEO",
+            numFaces: 2,
+            minFaceDetectionConfidence: 0.55,
+            minTrackingConfidence: 0.55
+          });
+          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+              delegate: "GPU"
+            },
+            runningMode: "VIDEO",
+            numPoses: 2,
+            minPoseDetectionConfidence: 0.55,
+            minTrackingConfidence: 0.55
+          });
+
+          const reference = { noseX: null, noseY: null, centerX: null, centerY: null };
+          let poseReference = null;
+          let poseBaselineFrames = 0;
+          let baselineFrames = 0;
+          let movementHits = 0;
+          let missingFaceSince = null;
+          let lastVideoTime = -1;
+          const startTime = Date.now();
+          active = true;
+          stopped = false;
+
+          const runFaceCheck = () => {
+            if (!active || stopped || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+            lastVideoTime = video.currentTime;
+            const result = landmarker.detectForVideo(video, performance.now());
+            const faces = result.faceLandmarks || [];
+            const poseResult = poseLandmarker.detectForVideo(video, performance.now());
+            const poses = poseResult.landmarks || [];
+            if (faces.length > 1) {
+              cancel("more than one face was detected");
+              return;
+            }
+            if (poses.length > 1) {
+              cancel("more than one person was detected");
+              return;
+            }
+            if (faces.length === 0) {
+              if (Date.now() - startTime > 3000) {
+                missingFaceSince ??= Date.now();
+                if (Date.now() - missingFaceSince > 1500) cancel("your face left the camera view");
+              }
+              return;
+            }
+            missingFaceSince = null;
+
+            const face = faces[0];
+            const nose = face[1];
+            const centerX = face.reduce((sum, point) => sum + point.x, 0) / face.length;
+            const centerY = face.reduce((sum, point) => sum + point.y, 0) / face.length;
+            const body = poses[0] || [];
+            if (body.length) {
+              if (!poseReference) poseReference = body.map(() => ({ x: 0, y: 0, count: 0 }));
+              body.forEach((point, index) => {
+                if (point.visibility == null || point.visibility > 0.55) {
+                  poseReference[index].x += point.x;
+                  poseReference[index].y += point.y;
+                  poseReference[index].count++;
+                }
+              });
+              poseBaselineFrames++;
+            }
+            if (baselineFrames < 6) {
+              reference.noseX = (reference.noseX ?? 0) + nose.x / 6;
+              reference.noseY = (reference.noseY ?? 0) + nose.y / 6;
+              reference.centerX = (reference.centerX ?? 0) + centerX / 6;
+              reference.centerY = (reference.centerY ?? 0) + centerY / 6;
+              baselineFrames++;
+              if (baselineFrames === 6) {
+                if (poseBaselineFrames) {
+                  poseReference = poseReference.map(point => point.count
+                    ? { x: point.x / point.count, y: point.y / point.count }
+                    : null);
+                }
+                status.textContent = "Live AI monitoring is on. Stay in view, keep still, and do not speak.";
+                send("active");
+                countdownTimer = setInterval(() => {
+                  const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
+                  if (remaining <= 0) {
+                    cancel("scheduled test time is over", "expired");
+                    return;
+                  }
+                  const minutes = Math.floor(remaining / 60);
+                  const seconds = remaining % 60;
+                  status.textContent = `Live AI monitoring is on · ${minutes}:${String(seconds).padStart(2, "0")} remaining. Stay in view, keep still, and do not speak.`;
+                }, 1000);
+              }
+              return;
+            }
+
+            const headShift = Math.hypot(nose.x - reference.noseX, nose.y - reference.noseY);
+            const faceShift = Math.hypot(centerX - reference.centerX, centerY - reference.centerY);
+            let bodyShift = 0;
+            if (poseReference && body.length) {
+              body.forEach((point, index) => {
+                const baseline = poseReference[index];
+                if (baseline && (point.visibility == null || point.visibility > 0.55)) {
+                  bodyShift = Math.max(bodyShift, Math.hypot(point.x - baseline.x, point.y - baseline.y));
+                }
+              });
+            }
+            movementHits = headShift > 0.045 || faceShift > 0.04 || bodyShift > 0.075
+              ? movementHits + 1
+              : Math.max(0, movementHits - 1);
+            if (movementHits >= 3) cancel("AI detected body or head movement");
+          };
+
+          motionTimer = setInterval(() => {
+            try { runFaceCheck(); }
+            catch (error) { cancel(`face tracking failed: ${error.message}`); }
+          }, 120);
+
+          recognizer = new SpeechRecognition();
+          recognizer.continuous = true;
+          recognizer.interimResults = true;
+          recognizer.lang = navigator.language || "en-US";
+          recognizer.onresult = event => {
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              if (event.results[i][0]?.transcript?.trim()) {
+                cancel("speech was recognized");
+                return;
+              }
+            }
+          };
+          recognizer.onerror = event => {
+            if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
+              cancel("microphone or speech recognition permission failed");
+            } else if (event.error === "network") {
+              cancel("speech recognition lost its network connection");
+            }
+          };
+          recognizer.onend = () => {
+            if (active && !stopped) {
+              try { recognizer.start(); }
+              catch (_) { cancel("speech recognition stopped"); }
+            }
+          };
+          recognizer.start();
+          status.textContent = "Speech recognition is starting. Keep still, stay in view, and do not speak.";
+        } catch (error) {
+          active = false;
+          stopMonitoring();
+          status.textContent = error.message || "Camera, speech recognition, or AI movement tracking could not start.";
+          start.disabled = false;
+        }
+      });
+
+      window.addEventListener("beforeunload", stopMonitoring);
+    </script>
+  </body>
+</html>

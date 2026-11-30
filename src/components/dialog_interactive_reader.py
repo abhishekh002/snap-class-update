@@ -16,6 +16,7 @@ from src.ai.digitizer import explain_note_concept
 from src.ai.agent import ask_snapclass_ai
 from src.components.assessment_flow import render_assessment_tab
 from src.components.markdown_utils import sanitize_mermaid_blocks
+from src.components.live_test import render_live_test_tab
 from src.components.tts_player import render_tts_player
 from src.database.notes_db import get_note_download
 
@@ -291,8 +292,8 @@ def interactive_reader_dialog(note: dict):
         </style>
     """, unsafe_allow_html=True)
 
-    tab_read, tab_assessment, tab_qa = st.tabs(
-        ["📖 Read & Explain", "📝 Assessment", "💬 Talk to Note"]
+    tab_read, tab_assessment, tab_live_test, tab_qa = st.tabs(
+        ["📖 Read & Explain", "📝 Assessment", "⏱️ Live Tests", "💬 Talk to Note"]
     )
 
     with tab_read:
@@ -392,6 +393,9 @@ def interactive_reader_dialog(note: dict):
 
     with tab_assessment:
         render_assessment_tab(note)
+
+    with tab_live_test:
+        render_live_test_tab(note, note_content)
 
     with tab_qa:
         st.markdown("""
