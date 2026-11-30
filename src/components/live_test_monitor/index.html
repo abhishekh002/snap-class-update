@@ -16,7 +16,7 @@
     <div class="box">
       <video id="preview" autoplay muted playsinline></video>
       <p id="status">Start the monitored test to enable your camera and microphone.</p>
-      <p id="instructions">Allow camera and microphone, choose <strong>Entire screen</strong> when prompted, and keep the test in full screen. Switching tabs/apps, leaving full screen, or stopping screen share cancels the test. Sustained looking away and speech receive three warnings; ordinary small movements are ignored.</p>
+      <p id="instructions"><strong>Before you start:</strong> Allow camera and microphone access, choose <strong>Entire screen</strong>, and enter full screen. The questions open after the screen-share, camera, and voice checks pass. <strong>During the test:</strong> Stay in camera view and face the screen. Small natural movements are okay. Do not open other websites or switch tabs/apps; leaving the test, exiting full screen, or stopping screen share cancels immediately. Sustained looking away, speech, leaving camera view, or another person can trigger three warnings; another disturbance after the third warning cancels the test.</p>
       <button id="start">Share entire screen &amp; start test</button>
     </div>
     <script type="module">
@@ -243,12 +243,29 @@
           let missingFaceSince = null;
           let lastVideoTime = -1;
           const startTime = Date.now();
-          active = true;
-          starting = false;
-          stopped = false;
+          let faceReady = false;
+          let voiceReady = false;
+          let testActivated = false;
+
+          const activateWhenReady = () => {
+            if (!faceReady || !voiceReady || testActivated || stopped) return;
+            testActivated = true;
+            active = true;
+            starting = false;
+            status.textContent = "Camera, face tracking, and voice checks passed. Your test is opening…";
+            send("active");
+            countdownTimer = setInterval(() => {
+              const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
+              if (remaining <= 0) {
+                cancel("scheduled test time is over", "expired");
+                return;
+              }
+              status.textContent = monitoringStatus(remaining);
+            }, 1000);
+          };
 
           const runFaceCheck = () => {
-            if (!active || stopped || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+            if ((!active && !starting) || stopped || video.readyState < 2 || video.currentTime === lastVideoTime) return;
             lastVideoTime = video.currentTime;
             const result = landmarker.detectForVideo(video, performance.now());
             const faces = result.faceLandmarks || [];
@@ -263,7 +280,7 @@
               return;
             }
             if (faces.length === 0) {
-              if (Date.now() - startTime > 3000) {
+              if (active && Date.now() - startTime > 3000) {
                 missingFaceSince ??= Date.now();
                 if (Date.now() - missingFaceSince > 1500) {
                   reportDisturbance("Face not visible in the camera");
@@ -292,16 +309,8 @@
               reference.pitch = (reference.pitch ?? 0) + headPitch / 20;
               baselineFrames++;
               if (baselineFrames === 20) {
-                status.textContent = "Monitoring is on in full screen with your entire screen shared. Switching away or stopping sharing cancels; sustained looking away and speech receive three warnings. Normal small movements are ignored.";
-                send("active");
-                countdownTimer = setInterval(() => {
-                  const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
-                  if (remaining <= 0) {
-                    cancel("scheduled test time is over", "expired");
-                    return;
-                  }
-                  status.textContent = monitoringStatus(remaining);
-                }, 1000);
+                faceReady = true;
+                activateWhenReady();
               }
               return;
             }
@@ -336,6 +345,10 @@
           recognizer.continuous = true;
           recognizer.interimResults = true;
           recognizer.lang = navigator.language || "en-US";
+          recognizer.onstart = () => {
+            voiceReady = true;
+            activateWhenReady();
+          };
           recognizer.onresult = event => {
             for (let i = event.resultIndex; i < event.results.length; i++) {
               const transcript = event.results[i][0]?.transcript?.trim() || "";
@@ -356,7 +369,7 @@
             }
           };
           recognizer.onend = () => {
-            if (active && !stopped) {
+            if ((active || starting) && !stopped) {
               try { recognizer.start(); }
               catch (_) { cancel("speech recognition stopped"); }
             }

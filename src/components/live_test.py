@@ -267,11 +267,13 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
 
     if event.get("state") != "active":
         st.info(
-            "The test begins after camera, entire-screen sharing, full-screen mode, "
-            "face tracking, and voice monitoring are ready. "
-            "Sustained head turning/looking away, speech, leaving camera view, or another person "
-            "may trigger up to three warnings; another disturbance after the third warning cancels the test. "
-            "Ordinary small posture changes are ignored."
+            "Allow camera and microphone access, choose **Entire screen**, and keep the test in full screen. "
+            "The questions open automatically after screen sharing, camera, and voice checks are ready. "
+            "During the test, stay in camera view, face the screen, and do not open other websites "
+            "or switch tabs or apps. "
+            "Switching away, exiting full screen, or stopping screen sharing cancels immediately. "
+            "Sustained looking away, speech, leaving camera view, or another person can trigger three warnings; "
+            "a further disturbance cancels the test. Small natural movements are okay."
         )
         return
 
@@ -369,8 +371,18 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
                 st.warning("The scheduled test window has ended.")
             else:
                 attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
+                st.info(
+                    "**Before starting:** Allow camera and microphone access, choose **Entire screen**, "
+                    "and keep the test in full screen. The questions open automatically after the "
+                    "screen-share, camera, and voice checks are ready.\n\n"
+                    "**During the test:** Stay in camera view, face the screen, and do not open other "
+                    "websites or switch tabs or apps. Switching away, exiting full screen, or stopping screen sharing cancels "
+                    "immediately. Sustained looking away, speech, leaving camera view, or another person "
+                    "can trigger three warnings; a further disturbance cancels the test. Small natural "
+                    "movements are okay."
+                )
                 acknowledge = st.checkbox(
-                    "I read the instructions: share Entire screen and keep the test in full screen. Switching tabs/apps, exiting full screen, or stopping screen share cancels immediately. Sustained head turning/looking away, recognized speech, leaving camera view, or another person receives three warnings before cancellation. Ordinary small posture changes are ignored.",
+                    "I have read and understand the live-test instructions.",
                     key=f"live_test_ack_{test['id']}_{student_id}",
                 )
                 if st.button(
