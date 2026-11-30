@@ -221,8 +221,8 @@
             },
             runningMode: "VIDEO",
             numFaces: 2,
-            minFaceDetectionConfidence: 0.55,
-            minTrackingConfidence: 0.55
+            minFaceDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
           });
           if (stopped) { stopMonitoring(); return; }
           poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
