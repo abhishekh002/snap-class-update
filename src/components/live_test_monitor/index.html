@@ -16,7 +16,7 @@
     <div class="box">
       <video id="preview" autoplay muted playsinline></video>
       <p id="status">Start the monitored test to enable your camera and microphone.</p>
-      <p id="instructions"><strong>Before you start:</strong> Allow camera and microphone access, choose <strong>Entire screen</strong>, and enter full screen. The questions open after the screen-share, camera, and voice checks pass. <strong>During the test:</strong> Stay in camera view and face the screen. Small natural movements are okay. Do not open other websites or switch tabs/apps; leaving the test, exiting full screen, or stopping screen share cancels immediately. Sustained looking away, speech, leaving camera view, or another person can trigger three warnings; another disturbance after the third warning cancels the test.</p>
+      <p id="instructions"><strong>Before you start:</strong> Choose <strong>Entire screen</strong>, allow camera and microphone, then click <strong>Continue in full screen</strong>. The questions open after the screen-share, camera, and voice checks pass. <strong>During the test:</strong> Stay in camera view and face the screen. Small natural movements are okay. Do not open other websites or switch tabs/apps; leaving the test, exiting full screen, or stopping screen share cancels immediately. Sustained looking away, speech, leaving camera view, or another person can trigger three warnings; another disturbance after the third warning cancels the test.</p>
       <button id="start">Share entire screen &amp; start test</button>
     </div>
     <script type="module">
@@ -51,6 +51,7 @@
       let questionKeys = [];
       let autosaveTimer;
       let lastQuestionAnswers = [];
+      let readyForFullscreen = false;
 
       const showWarning = message => {
         if (!parentDocument) return;
@@ -209,9 +210,8 @@
 
       start.addEventListener("click", async () => {
         start.disabled = true;
-        starting = true;
         stopped = false;
-        status.textContent = "Choose Entire screen, allow camera and microphone, and enter full screen…";
+        let enteredFullscreen = false;
         try {
           const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
           if (!SpeechRecognition) {
@@ -231,33 +231,56 @@
             throw new Error("Full-screen mode is unavailable in this browser.");
           }
 
-          // Enter full screen while the Start button's user gesture is still
-          // available, before any native permission picker takes focus.
-          const results = await Promise.allSettled([
-            parentDocument.documentElement.requestFullscreen(),
-            navigator.mediaDevices.getDisplayMedia({
+          // Finish native share/device permission dialogs first. A fresh click
+          // below is then reserved for the browser's fullscreen user gesture.
+          if (!readyForFullscreen) {
+            starting = true;
+            status.textContent = "Choose Entire screen, then allow camera and microphone…";
+            displayStream = await navigator.mediaDevices.getDisplayMedia({
               video: { displaySurface: "monitor" },
               audio: false,
               monitorTypeSurfaces: "include",
               selfBrowserSurface: "exclude",
               preferCurrentTab: false,
-            }),
-            navigator.mediaDevices.getUserMedia({ video: true, audio: true }),
-          ]);
-          if (results[1].status === "fulfilled") displayStream = results[1].value;
-          if (results[2].status === "fulfilled") stream = results[2].value;
-          if (results[0].status === "rejected") {
-            throw new Error("The browser did not enter full screen. Allow full-screen mode and click Start again.");
-          }
-          const failedRequest = results.find(result => result.status === "rejected");
-          if (failedRequest) throw failedRequest.reason;
-          if (!parentDocument.fullscreenElement) {
-            throw new Error("The browser did not enter full screen. Click Start again and allow full-screen mode.");
+            });
+            const initialDisplayTrack = displayStream.getVideoTracks()[0];
+            if (!initialDisplayTrack || initialDisplayTrack.getSettings().displaySurface !== "monitor") {
+              throw new Error("Choose Entire screen in the browser sharing dialog. The test requires full-screen sharing.");
+            }
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            video.srcObject = stream;
+            await video.play();
+            readyForFullscreen = true;
+            starting = false;
+            status.textContent = "Screen sharing and camera/microphone are ready. Click Continue to enter full screen and start the checks.";
+            start.textContent = "Continue in full screen";
+            start.disabled = false;
+            initialDisplayTrack.addEventListener("ended", () => {
+              if (readyForFullscreen && !active) {
+                readyForFullscreen = false;
+                stopMonitoring();
+                status.textContent = "Screen sharing was stopped. Select Share entire screen & start test to try again.";
+                start.textContent = "Share entire screen & start test";
+                start.disabled = false;
+              } else {
+                cancel("screen sharing was stopped");
+              }
+            });
+            return;
           }
 
-          const displayTrack = displayStream.getVideoTracks()[0];
-          if (!displayTrack || displayTrack.getSettings().displaySurface !== "monitor") {
-            throw new Error("Choose Entire screen in the browser sharing dialog. The test requires full-screen sharing.");
+          // This second gesture is not competing with the native permission dialogs.
+          starting = true;
+          status.textContent = "Entering full screen and loading the exam checks…";
+          await parentDocument.documentElement.requestFullscreen();
+          if (!parentDocument.fullscreenElement) {
+            throw new Error("The browser did not enter full screen. Click Continue again and allow full-screen mode.");
+          }
+          enteredFullscreen = true;
+
+          const displayTrack = displayStream?.getVideoTracks()[0];
+          if (!displayTrack || displayTrack.readyState !== "live") {
+            throw new Error("Screen sharing ended. Share the entire screen again to continue.");
           }
           displayTrack.addEventListener("ended", () => cancel("screen sharing was stopped"));
           onPageVisibilityChange = () => {
@@ -282,9 +305,6 @@
             }
           };
           parentDocument.addEventListener("submit", onParentTestSubmit, true);
-
-          video.srcObject = stream;
-          await video.play();
 
           status.textContent = "Loading the on-device face and body movement models…";
           const { FilesetResolver, FaceLandmarker, PoseLandmarker } = await import(
@@ -477,9 +497,19 @@
           status.textContent = "Screen share and full screen are active. Speech recognition is starting; sustained looking-away and speech warnings are enabled.";
         } catch (error) {
           active = false;
-          stopMonitoring();
-          status.textContent = error.message || "Camera, speech recognition, or AI movement tracking could not start.";
-          start.disabled = false;
+          starting = false;
+          if (readyForFullscreen && stream && displayStream && !enteredFullscreen) {
+            if (parentDocument?.fullscreenElement) parentDocument.exitFullscreen().catch(() => {});
+            status.textContent = error.message || "Full-screen mode could not start. Click Continue to retry.";
+            start.textContent = "Continue in full screen";
+            start.disabled = false;
+          } else {
+            readyForFullscreen = false;
+            stopMonitoring();
+            status.textContent = error.message || "Camera, speech recognition, or AI movement tracking could not start.";
+            start.textContent = "Share entire screen & start test";
+            start.disabled = false;
+          }
         }
       });
 

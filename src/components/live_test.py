@@ -712,8 +712,8 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
 
     if event.get("state") not in {"active", "autosave"}:
         st.info(
-            "Allow camera and microphone access, choose **Entire screen**, and keep the test in full screen. "
-            "The questions open automatically after screen sharing, camera, and voice checks are ready. "
+            "Choose **Entire screen**, allow camera and microphone access, then click **Continue in full screen**. "
+            "The questions open after the screen-share, camera, and voice checks pass. "
             "During the test, stay in camera view, face the screen, and do not open other websites "
             "or switch tabs or apps. Switching away, exiting full screen, or stopping sharing cancels immediately. "
             "Sustained looking away, speech, leaving camera view, or another person may trigger three warnings; "
@@ -881,9 +881,9 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
             else:
                 attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
                 st.info(
-                    "**Before starting:** Allow camera and microphone access, choose **Entire screen**, "
-                    "and keep the test in full screen. The questions open automatically after the "
-                    "screen-share, camera, and voice checks are ready.\n\n"
+                    "**Before starting:** Choose **Entire screen**, allow camera and microphone access, "
+                    "then click **Continue in full screen**. The questions open after the screen-share, "
+                    "camera, and voice checks pass.\n\n"
                     "**During the test:** Stay in camera view, face the screen, and do not open other "
                     "websites or switch tabs or apps. Switching away, exiting full screen, or stopping screen sharing cancels "
                     "immediately. Sustained looking away, speech, leaving camera view, or another person "
