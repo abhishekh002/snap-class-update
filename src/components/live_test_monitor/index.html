@@ -338,7 +338,11 @@
           recognizer.lang = navigator.language || "en-US";
           recognizer.onresult = event => {
             for (let i = event.resultIndex; i < event.results.length; i++) {
-              if (event.results[i].isFinal && event.results[i][0]?.transcript?.trim()) {
+              const transcript = event.results[i][0]?.transcript?.trim() || "";
+              const recognizedText = transcript.replace(/[^\p{L}\p{N}]/gu, "");
+              // Interim transcripts arrive before a phrase is finalized, which
+              // helps catch brief or quiet speech sooner. Ignore punctuation-only noise.
+              if (recognizedText.length >= 2) {
                 reportDisturbance("Speech detected");
                 return;
               }
