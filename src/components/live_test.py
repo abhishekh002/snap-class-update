@@ -824,13 +824,14 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         result_status = event["state"]
         answers = _collect_answers(test_id, student_key, questions, saved_answers)
         try:
-            finish_live_test(
-                test_id,
-                student_id,
-                answers,
-                status=result_status,
-                cancel_reason=event.get("reason") if result_status == "cancelled" else None,
-            )
+            with st.spinner("Saving your answers and closing the test attempt…"):
+                finish_live_test(
+                    test_id,
+                    student_id,
+                    answers,
+                    status=result_status,
+                    cancel_reason=event.get("reason") if result_status == "cancelled" else None,
+                )
         except (APIError, PermissionError, RuntimeError, ValueError) as error:
             st.error(f"Could not save the ended test: {error}")
             return
@@ -938,7 +939,8 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         if st.button("Submit test", type="primary", key=f"submit_live_test_{test_id}_{student_key}"):
             final_answers = _collect_answers(test_id, student_key, questions, saved_answers)
             try:
-                finished_attempt = finish_live_test(test_id, student_id, final_answers)
+                with st.spinner("Saving your answers and submitting the test…"):
+                    finished_attempt = finish_live_test(test_id, student_id, final_answers)
             except (APIError, PermissionError, RuntimeError, ValueError) as error:
                 st.error(f"Could not submit the test: {error}")
                 return
@@ -953,7 +955,7 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
                 if question.get("type") == "theory" and str(final_answers[index].get("answer") or "").strip()
             ]
             if theory_questions:
-                with st.spinner("Gemini is checking theory answers. Your answers are saved…"):
+                with st.spinner("Your test is submitted. Gemini is checking written answers…"):
                     try:
                         _grade_theory_answers(test_id, student_id, questions, final_answers)
                     except (APIError, PermissionError, RuntimeError, ValueError) as error:
@@ -1056,7 +1058,8 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
                     disabled=not acknowledge,
                 ):
                     try:
-                        session = begin_live_test(test["id"], student_id)
+                        with st.spinner("Starting your attempt and loading the test…"):
+                            session = begin_live_test(test["id"], student_id)
                     except (APIError, PermissionError, RuntimeError, ValueError) as error:
                         st.error(f"Could not start the test: {error}")
                     else:

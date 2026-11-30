@@ -9,6 +9,9 @@
       button { margin-top: 10px; padding: 9px 14px; border: 1px solid #ffe165; border-radius: 3px; background: #ffe165; color: #121212; font-weight: 700; cursor: pointer; }
       button:disabled { opacity: .55; cursor: default; }
       #status { margin: 8px 0 0; }
+      #status.is-loading { display:flex; align-items:center; gap:9px; }
+      #status.is-loading::before { content:""; width:15px; height:15px; flex:0 0 15px; border:2px solid #d7d7d7; border-top-color:#293b55; border-radius:50%; animation:status-spin .8s linear infinite; }
+      @keyframes status-spin { to { transform:rotate(360deg); } }
       #instructions { margin: 8px 0 0; color: #555; font-size: 12px; line-height: 1.45; }
     </style>
   </head>
@@ -23,12 +26,17 @@
       const video = document.getElementById("preview");
       const status = document.getElementById("status");
       const start = document.getElementById("start");
+      const setStatus = (message, loading = false) => {
+        status.textContent = message;
+        status.classList.toggle("is-loading", loading);
+      };
       let stream;
       let recognizer;
       let landmarker;
       let poseLandmarker;
       let active = false;
       let starting = false;
+      let submitting = false;
       let stopped = false;
       let motionTimer;
       let countdownTimer;
@@ -117,7 +125,7 @@
           warningCount += 1;
           warningMessage = `Warning ${warningCount} of 3: ${reason}. Please face the test and remain silent.`;
           warningExpiresAt = now + 6000;
-          status.textContent = warningMessage;
+          setStatus(warningMessage);
           showWarning(warningMessage);
           return;
         }
@@ -133,11 +141,11 @@
       };
 
       const cancel = (reason, state = "cancelled") => {
-        if ((!active && !starting) || stopped) return;
+        if ((!active && !starting) || stopped || submitting) return;
         active = false;
         starting = false;
         stopMonitoring();
-        status.textContent = state === "expired" ? "Test time is over." : `Test cancelled: ${reason}.`;
+        setStatus(state === "expired" ? "Test time is over." : `Test cancelled: ${reason}.`);
         start.disabled = true;
         send(state, reason);
       };
@@ -235,7 +243,7 @@
           // below is then reserved for the browser's fullscreen user gesture.
           if (!readyForFullscreen) {
             starting = true;
-            status.textContent = "Choose Entire screen, then allow camera and microphone…";
+            setStatus("Choose Entire screen, then allow camera and microphone…", true);
             displayStream = await navigator.mediaDevices.getDisplayMedia({
               video: { displaySurface: "monitor" },
               audio: false,
@@ -247,19 +255,23 @@
             if (!initialDisplayTrack || initialDisplayTrack.getSettings().displaySurface !== "monitor") {
               throw new Error("Choose Entire screen in the browser sharing dialog. The test requires full-screen sharing.");
             }
+            setStatus("Screen selected. Waiting for camera and microphone access…", true);
             stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            stream.getTracks().forEach(track => {
+              track.addEventListener("ended", () => cancel("camera or microphone access was stopped"));
+            });
             video.srcObject = stream;
             await video.play();
             readyForFullscreen = true;
             starting = false;
-            status.textContent = "Screen sharing and camera/microphone are ready. Click Continue to enter full screen and start the checks.";
+            setStatus("Screen sharing and camera/microphone are ready. Click Continue to enter full screen and start the checks.");
             start.textContent = "Continue in full screen";
             start.disabled = false;
             initialDisplayTrack.addEventListener("ended", () => {
               if (readyForFullscreen && !active) {
                 readyForFullscreen = false;
                 stopMonitoring();
-                status.textContent = "Screen sharing was stopped. Select Share entire screen & start test to try again.";
+                setStatus("Screen sharing was stopped. Select Share entire screen & start test to try again.");
                 start.textContent = "Share entire screen & start test";
                 start.disabled = false;
               } else {
@@ -271,7 +283,7 @@
 
           // This second gesture is not competing with the native permission dialogs.
           starting = true;
-          status.textContent = "Entering full screen and loading the exam checks…";
+          setStatus("Entering full screen and loading the exam checks…", true);
           await parentDocument.documentElement.requestFullscreen();
           if (!parentDocument.fullscreenElement) {
             throw new Error("The browser did not enter full screen. Click Continue again and allow full-screen mode.");
@@ -300,13 +312,19 @@
           parentWindow.addEventListener("pagehide", onParentPageHide);
           parentDocument.addEventListener("fullscreenchange", onFullscreenChange);
           onParentTestSubmit = event => {
-            if (event.target?.closest?.(".st-key-live_test_fullscreen form")) {
-              stopMonitoring();
+            const submitLabel = (event.submitter?.innerText || event.submitter?.textContent || "")
+              .trim().toLowerCase();
+            if (
+              event.target?.closest?.(".st-key-live_test_fullscreen form")
+              && submitLabel.includes("submit test")
+            ) {
+              submitting = true;
+              setStatus("Saving your answers and submitting the test…", true);
             }
           };
           parentDocument.addEventListener("submit", onParentTestSubmit, true);
 
-          status.textContent = "Loading the on-device face and body movement models…";
+          setStatus("Loading the on-device face and body movement models…", true);
           const { FilesetResolver, FaceLandmarker, PoseLandmarker } = await import(
             "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/vision_bundle.mjs"
           );
@@ -336,6 +354,7 @@
           });
           if (stopped) { stopMonitoring(); return; }
 
+          setStatus("AI checks are ready. Keep your face in view while camera and voice checks calibrate…", true);
           const reference = { yaw: null, pitch: null };
           let baselineFrames = 0;
           let movementHits = 0;
@@ -351,7 +370,7 @@
             testActivated = true;
             active = true;
             starting = false;
-            status.textContent = "Camera, face tracking, and voice checks passed. Your test is opening…";
+            setStatus("Camera, face tracking, and voice checks passed. Opening your test…", true);
             timerPill = parentDocument.createElement("div");
             timerPill.setAttribute("role", "timer");
             timerPill.setAttribute("aria-live", "off");
@@ -373,7 +392,7 @@
               const minutes = Math.floor(remaining / 60);
               const seconds = String(remaining % 60).padStart(2, "0");
               timerPill.textContent = `Time left ${minutes}:${seconds}`;
-              status.textContent = monitoringStatus(remaining);
+              setStatus(monitoringStatus(remaining));
             };
             updateCountdown();
             countdownTimer = setInterval(updateCountdown, 1000);
@@ -484,7 +503,7 @@
             if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
               cancel("microphone or speech recognition permission failed");
             } else if (event.error === "network") {
-              cancel("speech recognition lost its network connection");
+              setStatus("Voice recognition briefly lost connection and is retrying. Keep the test open…", true);
             }
           };
           recognizer.onend = () => {
@@ -494,19 +513,19 @@
             }
           };
           recognizer.start();
-          status.textContent = "Screen share and full screen are active. Speech recognition is starting; sustained looking-away and speech warnings are enabled.";
+          setStatus("Screen share and full screen are active. Speech recognition is starting; sustained looking-away and speech warnings are enabled.");
         } catch (error) {
           active = false;
           starting = false;
           if (readyForFullscreen && stream && displayStream && !enteredFullscreen) {
             if (parentDocument?.fullscreenElement) parentDocument.exitFullscreen().catch(() => {});
-            status.textContent = error.message || "Full-screen mode could not start. Click Continue to retry.";
+            setStatus(error.message || "Full-screen mode could not start. Click Continue to retry.");
             start.textContent = "Continue in full screen";
             start.disabled = false;
           } else {
             readyForFullscreen = false;
             stopMonitoring();
-            status.textContent = error.message || "Camera, speech recognition, or AI movement tracking could not start.";
+            setStatus(error.message || "Camera, speech recognition, or AI movement tracking could not start.");
             start.textContent = "Share entire screen & start test";
             start.disabled = false;
           }
