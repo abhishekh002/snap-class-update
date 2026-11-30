@@ -12,6 +12,11 @@
       #status.is-loading { display:flex; align-items:center; gap:9px; }
       #status.is-loading::before { content:""; width:15px; height:15px; flex:0 0 15px; border:2px solid #d7d7d7; border-top-color:#293b55; border-radius:50%; animation:status-spin .8s linear infinite; }
       @keyframes status-spin { to { transform:rotate(360deg); } }
+      .exam-transition-overlay { position:fixed; inset:0; z-index:2147483645; display:grid; place-items:center; padding:24px; background:#fff; opacity:0; transition:opacity .22s ease; }
+      .exam-transition-overlay.visible { opacity:1; }
+      .exam-transition-overlay.leaving { opacity:0; pointer-events:none; }
+      .exam-transition-card { display:flex; align-items:center; gap:14px; padding:18px 22px; border:1px solid #e3e7ec; border-radius:14px; background:#fff; color:#172033; box-shadow:0 12px 34px #17203314; font:600 15px/1.4 Arial,sans-serif; }
+      .exam-transition-spinner { width:22px; height:22px; flex:0 0 22px; border:3px solid #e1e5ec; border-top-color:#4f46e5; border-radius:50%; animation:status-spin .75s linear infinite; }
       #instructions { margin: 8px 0 0; color: #555; font-size: 12px; line-height: 1.45; }
     </style>
   </head>
@@ -29,6 +34,51 @@
       const setStatus = (message, loading = false) => {
         status.textContent = message;
         status.classList.toggle("is-loading", loading);
+      };
+      let transitionOverlay;
+      let transitionObserver;
+      let transitionFallbackTimer;
+      const hideParentTransition = () => {
+        if (transitionObserver) transitionObserver.disconnect();
+        transitionObserver = null;
+        if (transitionFallbackTimer && parentWindow) parentWindow.clearTimeout(transitionFallbackTimer);
+        transitionFallbackTimer = null;
+        if (!transitionOverlay) return;
+        transitionOverlay.classList.remove("visible");
+        transitionOverlay.classList.add("leaving");
+        const overlay = transitionOverlay;
+        transitionOverlay = null;
+        if (parentWindow) parentWindow.setTimeout(() => overlay.remove(), 240);
+        else overlay.remove();
+      };
+      const showParentTransition = (message, waitForExam = true) => {
+        if (!parentDocument || !parentWindow) return;
+        if (!transitionOverlay) {
+          transitionOverlay = parentDocument.createElement("div");
+          transitionOverlay.className = "exam-transition-overlay";
+          transitionOverlay.setAttribute("role", "status");
+          transitionOverlay.setAttribute("aria-live", "polite");
+          const card = parentDocument.createElement("div");
+          card.className = "exam-transition-card";
+          const spinner = parentDocument.createElement("span");
+          spinner.className = "exam-transition-spinner";
+          const label = parentDocument.createElement("span");
+          card.append(spinner, label);
+          transitionOverlay.appendChild(card);
+          parentDocument.body.appendChild(transitionOverlay);
+          parentWindow.requestAnimationFrame(() => transitionOverlay?.classList.add("visible"));
+        }
+        transitionOverlay.querySelector(".exam-transition-card span:last-child").textContent = message;
+        if (transitionObserver) transitionObserver.disconnect();
+        const examIsVisible = () => Boolean(parentDocument.querySelector(".st-key-live_test_fullscreen"));
+        const wasVisible = examIsVisible();
+        transitionObserver = new parentWindow.MutationObserver(() => {
+          const visible = examIsVisible();
+          if ((waitForExam && visible) || (!waitForExam && wasVisible && !visible)) hideParentTransition();
+        });
+        transitionObserver.observe(parentDocument.body, { childList: true, subtree: true });
+        if (transitionFallbackTimer) parentWindow.clearTimeout(transitionFallbackTimer);
+        transitionFallbackTimer = parentWindow.setTimeout(hideParentTransition, waitForExam ? 9000 : 4000);
       };
       let stream;
       let recognizer;
@@ -320,6 +370,7 @@
             ) {
               submitting = true;
               setStatus("Saving your answers and submitting the test…", true);
+            showParentTransition("Saving your answers and preparing the result…", false);
             }
           };
           parentDocument.addEventListener("submit", onParentTestSubmit, true);
@@ -371,6 +422,7 @@
             active = true;
             starting = false;
             setStatus("Camera, face tracking, and voice checks passed. Opening your test…", true);
+            showParentTransition("Checks passed. Opening your test…");
             timerPill = parentDocument.createElement("div");
             timerPill.setAttribute("role", "timer");
             timerPill.setAttribute("aria-live", "off");

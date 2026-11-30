@@ -14,7 +14,7 @@ from google.genai import errors
 from postgrest.exceptions import APIError
 from storage3.exceptions import StorageApiError
 
-from src.ai.digitizer import generate_study_notes
+from src.ai.digitizer import digitize_blackboard_image, generate_study_notes
 from src.ai.document_reader import extract_document_text
 from src.ai.live_test_generator import generate_live_test_questions
 from src.database.live_tests_db import (
@@ -22,6 +22,7 @@ from src.database.live_tests_db import (
     create_live_test,
     finish_live_test,
     get_student_live_tests,
+    get_student_live_test_subjects,
     get_teacher_live_test_attempts,
     get_teacher_live_tests,
     publish_live_test_results,
@@ -74,102 +75,113 @@ def _teacher_source_material(note: dict, note_text: str, teacher: dict) -> str:
     notes_text_key = f"live_test_generated_notes_editor_{note_id}"
     notes_title_key = f"live_test_generated_notes_title_{note_id}"
 
-    st.markdown("#### Source material")
-    uploaded_file = st.file_uploader(
-        "Upload material to use for this test or turn into course notes",
-        type=["pdf", "docx", "pptx", "txt", "md", "csv"],
-        key=upload_key,
-        help="PDF, Word, PowerPoint, TXT, Markdown, and CSV files are supported. Scanned PDFs need OCR first.",
-    )
+    panel_open = bool(st.session_state.get(upload_key)) or bool(st.session_state.get(notes_key))
     source_text = note_text.strip()
-    if uploaded_file is not None:
-        payload = uploaded_file.getvalue()
-        digest = hashlib.sha256(payload).hexdigest()
-        if st.session_state.get(digest_key) != digest:
-            st.session_state[notes_key] = ""
-            st.session_state[notes_text_key] = ""
-            st.session_state[notes_title_key] = Path(uploaded_file.name).stem + " Study Notes"
-            try:
-                extracted = extract_document_text(uploaded_file.name, payload)
-            except Exception as error:
-                st.session_state[digest_key] = digest
-                st.session_state[source_key] = ""
-                st.error(f"Could not read {uploaded_file.name}: {error}")
-            else:
-                st.session_state[digest_key] = digest
-                st.session_state[source_key] = extracted
-                st.session_state[extracted_key] = extracted
-        source_text = st.session_state.get(source_key, "")
-        if source_text:
-            with st.expander(f"Review extracted text · {uploaded_file.name}", expanded=False):
-                source_text = st.text_area(
-                    "Edit the source text used by AI",
-                    key=extracted_key,
-                    height=180,
-                    help="The source is shortened to fit the AI context when generating test questions.",
-                ).strip()
-                st.caption(f"{len(source_text):,} readable characters")
-            st.session_state[source_key] = source_text
-    elif source_text:
-        st.caption(f"Using this course note as the AI source · {len(source_text):,} characters.")
-
-    if notes_key in st.session_state and st.session_state[notes_key] is None:
-        st.session_state[notes_text_key] = ""
-        st.session_state[notes_key] = ""
-
-    with st.expander(
-        "Convert source material into course notes",
-        expanded=bool(st.session_state.get(notes_key)),
-    ):
-        default_note_title = (
-            Path(uploaded_file.name).stem + " Study Notes"
-            if uploaded_file is not None else f"{note.get('title', 'Course')} Study Notes"
+    uploaded_file = None
+    with st.expander("Use external material (optional)", expanded=panel_open):
+        st.caption(
+            "The uploaded source is private to teachers; only your reviewed test is shared with students."
+            if note.get("_standalone_external")
+            else "Upload a source for AI test questions, or turn it into a course note."
         )
-        notes_title = st.text_input(
-            "Course note title",
-            value=default_note_title,
-            key=notes_title_key,
+        uploaded_file = st.file_uploader(
+            "Upload external material",
+            type=["pdf", "docx", "pptx", "txt", "md", "csv", "png", "jpg", "jpeg", "webp"],
+            key=upload_key,
+            help="PDF, Word, PowerPoint, TXT, Markdown, CSV, and common image files are supported. Scanned PDFs need OCR first.",
         )
-        if st.button(
-            "Generate study notes with AI",
-            key=f"generate_source_notes_{note_id}",
-            disabled=not source_text,
-        ):
-            try:
-                with st.spinner("Turning the source into clear study notes…"):
-                    generated_notes = generate_study_notes(source_text)
-            except (RuntimeError, ValueError, errors.APIError) as error:
-                st.error(f"Could not create study notes: {error}")
-            else:
-                st.session_state[notes_key] = generated_notes
-                st.session_state[notes_text_key] = generated_notes
-
-        if st.session_state.get(notes_key):
-            notes_text = st.text_area(
-                "Review and edit the notes before saving",
-                key=notes_text_key,
-                height=260,
-            )
-            if st.button("Save as course note", type="primary", key=f"save_source_notes_{note_id}"):
-                if not notes_title.strip() or not notes_text.strip():
-                    st.error("Enter a title and note text before saving.")
-                else:
-                    try:
-                        create_note(
-                            subject_id=note["subject_id"],
-                            subject_name=note.get("subject_name", "Course"),
-                            teacher_id=teacher.get("teacher_id") or teacher.get("id"),
-                            teacher_name=teacher.get("name") or teacher.get("teacher_name") or "Teacher",
-                            title=notes_title,
-                            description=notes_text,
-                            uploaded_file=uploaded_file,
-                        )
-                    except (APIError, PermissionError, RuntimeError, StorageApiError, ValueError, OSError) as error:
-                        st.error(f"Could not save the course note: {error}")
+        if uploaded_file is not None:
+            payload = uploaded_file.getvalue()
+            digest = hashlib.sha256(payload).hexdigest()
+            if st.session_state.get(digest_key) != digest:
+                st.session_state[notes_key] = ""
+                st.session_state[notes_text_key] = ""
+                st.session_state[notes_title_key] = Path(uploaded_file.name).stem + " Study Notes"
+                try:
+                    if Path(uploaded_file.name).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                        mime_type = uploaded_file.type or "image/jpeg"
+                        extracted = digitize_blackboard_image(payload, mime_type)
                     else:
-                        st.session_state[notes_key] = None
-                        st.success("Study notes saved to this course. The uploaded source is attached when available.")
-                        st.rerun()
+                        extracted = extract_document_text(uploaded_file.name, payload)
+                except Exception as error:
+                    st.session_state[digest_key] = digest
+                    st.session_state[source_key] = ""
+                    st.error(f"Could not read {uploaded_file.name}: {error}")
+                else:
+                    st.session_state[digest_key] = digest
+                    st.session_state[source_key] = extracted
+                    st.session_state[extracted_key] = extracted
+            source_text = st.session_state.get(source_key, "")
+            if source_text:
+                source_text = st.text_area(
+                    "Review extracted text used by AI",
+                    key=extracted_key,
+                    height=160,
+                    help="Text may be shortened to fit the AI context when generating test questions.",
+                ).strip()
+                st.session_state[source_key] = source_text
+                st.caption(f"{len(source_text):,} readable characters from {uploaded_file.name}")
+        elif source_text:
+            st.caption(f"Using the current course note as the source · {len(source_text):,} characters.")
+
+        if notes_key in st.session_state and st.session_state[notes_key] is None:
+            st.session_state[notes_text_key] = ""
+            st.session_state[notes_key] = ""
+
+        if not note.get("_standalone_external"):
+            if notes_key in st.session_state and st.session_state[notes_key] is None:
+                st.session_state[notes_text_key] = ""
+                st.session_state[notes_key] = ""
+            st.markdown("##### Convert source into course notes")
+            default_note_title = (
+                Path(uploaded_file.name).stem + " Study Notes"
+                if uploaded_file is not None else f"{note.get('title', 'Course')} Study Notes"
+            )
+            notes_title = st.text_input(
+                "Course note title",
+                value=default_note_title,
+                key=notes_title_key,
+            )
+            if st.button(
+                "Generate study notes with AI",
+                key=f"generate_source_notes_{note_id}",
+                disabled=not source_text,
+            ):
+                try:
+                    with st.spinner("Turning the source into clear study notes…"):
+                        generated_notes = generate_study_notes(source_text)
+                except (RuntimeError, ValueError, errors.APIError) as error:
+                    st.error(f"Could not create study notes: {error}")
+                else:
+                    st.session_state[notes_key] = generated_notes
+                    st.session_state[notes_text_key] = generated_notes
+
+            if st.session_state.get(notes_key):
+                notes_text = st.text_area(
+                    "Review and edit the notes before saving",
+                    key=notes_text_key,
+                    height=240,
+                )
+                if st.button("Save as course note", type="primary", key=f"save_source_notes_{note_id}"):
+                    if not notes_title.strip() or not notes_text.strip():
+                        st.error("Enter a title and note text before saving.")
+                    else:
+                        try:
+                            create_note(
+                                subject_id=note["subject_id"],
+                                subject_name=note.get("subject_name", "Course"),
+                                teacher_id=teacher.get("teacher_id") or teacher.get("id"),
+                                teacher_name=teacher.get("name") or teacher.get("teacher_name") or "Teacher",
+                                title=notes_title,
+                                description=notes_text,
+                                uploaded_file=uploaded_file,
+                            )
+                        except (APIError, PermissionError, RuntimeError, StorageApiError, ValueError, OSError) as error:
+                            st.error(f"Could not save the course note: {error}")
+                        else:
+                            st.session_state[notes_key] = None
+                            st.success("Study notes saved to this course. The uploaded source is attached when available.")
+                            st.rerun()
 
     return source_text
 
@@ -183,7 +195,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
 
     st.markdown("#### Schedule a course test")
     st.caption(
-        "Upload external material or use this course note as the source. Generate an editable test or turn the material into a new course note. "
+        "Create MCQ and written Theory questions manually, or generate a mixed draft with AI. "
         "Review and edit every question, answer key, model answer, and mark value before publishing."
     )
     source_text = _teacher_source_material(note, note_text, teacher)
@@ -492,17 +504,21 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                     st.error(f"Could not publish the live test: {error}")
                 else:
                     st.session_state.pop(draft_key, None)
-                    st.success("Live test published in this course.")
+                    st.success("Standalone live test published for this course." if note.get("_standalone_external") else "Live test published in this course.")
                     st.rerun()
 
-    st.markdown("#### Tests scheduled for this course note")
+    standalone = bool(note.get("_standalone_external"))
+    st.markdown("#### Standalone tests for this course" if standalone else "#### Tests scheduled for this course note")
     try:
-        tests = get_teacher_live_tests(str(note["id"]))
+        tests = get_teacher_live_tests(
+            None if standalone else str(note["id"]),
+            subject_id=note["subject_id"] if standalone else None,
+        )
     except (APIError, PermissionError, RuntimeError) as error:
         st.error(f"Could not load course live tests: {error}")
         return
     if not tests:
-        st.info("No live tests have been scheduled for this note yet.")
+        st.info("No standalone tests have been scheduled for this course yet." if standalone else "No live tests have been scheduled for this note yet.")
         return
     for test in tests:
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
@@ -1087,10 +1103,6 @@ def render_student_live_tests(notes: list[dict]) -> None:
     if student_id is None:
         st.error("Log in as a student to access course live tests.")
         return
-    if not notes:
-        st.info("No course notes are available for your enrolled subjects yet.")
-        return
-
     scheduled_notes = []
     for note in notes:
         try:
@@ -1104,18 +1116,51 @@ def render_student_live_tests(notes: list[dict]) -> None:
         if tests:
             scheduled_notes.append((note, tests))
 
-    if not scheduled_notes:
+    scheduled_groups = [
+        (
+            f"{note.get('subject_name', 'Course')} · {note.get('title', 'Course note')}",
+            note,
+            tests,
+        )
+        for note, tests in scheduled_notes
+    ]
+    try:
+        subjects = get_student_live_test_subjects(student_id)
+    except (APIError, PermissionError, RuntimeError, ValueError) as error:
+        st.error(f"Could not load your course tests: {error}")
+        return
+    for subject in subjects:
+        try:
+            tests = get_student_live_tests(
+                None, subject["subject_id"], student_id,
+                active_attempt_ids=_active_live_test_ids(student_id),
+            )
+        except (APIError, PermissionError, RuntimeError, ValueError) as error:
+            st.error(f"Could not load standalone tests for {subject['subject_name']}: {error}")
+            return
+        if tests:
+            standalone_note = {
+                "subject_name": subject["subject_name"],
+                "title": "Tests from external material",
+            }
+            scheduled_groups.append((
+                f"{subject['subject_name']} · Standalone tests",
+                standalone_note,
+                tests,
+            ))
+
+    if not scheduled_groups:
         st.info("No live tests have been scheduled for your enrolled courses yet.")
         return
 
-    for note, tests in scheduled_notes:
+    for group_label, note, tests in scheduled_groups:
         has_active_attempt = any(
             (test.get("attempt") or {}).get("status") == "in_progress"
             for test in tests
         )
         with st.expander(
-            f"{note.get('subject_name', 'Course')} · {note.get('title', 'Course note')}",
-            expanded=len(scheduled_notes) == 1 or has_active_attempt,
+            group_label,
+            expanded=len(scheduled_groups) == 1 or has_active_attempt,
         ):
             _render_student_live_test_cards(note, tests, student_id)
 

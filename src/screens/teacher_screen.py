@@ -423,6 +423,37 @@ def _teacher_note_live_test_dialog(note: dict):
     render_live_test_tab(note, note_text)
 
 
+@st.dialog("Create standalone test from external material", width="large")
+def _teacher_external_live_test_dialog(teacher_id):
+    subjects = get_teacher_subject(teacher_id)
+    if not subjects:
+        st.warning("Create a course before scheduling a standalone test.")
+        return
+    subject_options = {
+        f"{subject['name']} ({subject['subject_code']})": subject
+        for subject in subjects
+    }
+    selected_subject = st.selectbox(
+        "Course for this test",
+        list(subject_options),
+        key="standalone_live_test_subject",
+    )
+    subject = subject_options[selected_subject]
+    st.info(
+        "The uploaded source stays private to teachers. Students receive only the published test questions. "
+        "This test appears in Live Tests, not under a course chapter or note."
+    )
+    external_note = {
+        "id": f"external_{subject['subject_id']}",
+        "subject_id": subject["subject_id"],
+        "subject_name": subject["name"],
+        "teacher_id": teacher_id,
+        "title": "External source material",
+        "_standalone_external": True,
+    }
+    render_live_test_tab(external_note, "")
+
+
 def teacher_tab_course_notes():
     teacher_id = st.session_state.teacher_data.get("teacher_id", st.session_state.teacher_data.get("id"))
     _teacher_section_header(
@@ -540,26 +571,86 @@ def teacher_tab_live_tests():
     )
     _teacher_section_header(
         "Course Live Tests",
-        "Create, schedule, grade, and publish mixed MCQ and written tests for your course notes.",
+        "Create tests from course notes or private external uploads, then grade and publish results.",
         "Teacher tools",
     )
     st.info(
-        "Choose a course note to begin. Enter the topics and schedule, create questions manually or with AI, "
-        "review every question and answer key, set marks, then publish. "
-        "Students will see published tests in their Live Tests dashboard."
+        "Choose a course note to begin, or create a standalone test from the + upload option. "
+        "External source files stay private to the teacher; students only receive the reviewed test."
     )
     st.caption(
         "MCQ questions are marked automatically. Gemini suggests marks and feedback for written answers; "
         "review submissions and approve marks before publishing results to students."
     )
+    if st.button(
+        "+ Upload material and create standalone test",
+        type="primary",
+        icon=":material/add:",
+        key="teacher_standalone_upload_test",
+    ):
+        _teacher_external_live_test_dialog(teacher_id)
+    try:
+        subjects = get_teacher_subject(teacher_id)
+    except Exception as error:
+        subjects = []
+        st.error(f"Could not load your courses: {error}")
+
     try:
         notes = get_notes_for_teacher(teacher_id)
     except (APIError, PermissionError, RuntimeError) as error:
         st.error(f"Could not load course notes for live tests: {error}")
         return
     if not notes:
-        st.info("Upload a course note first, then return here to schedule its live test.")
-        return
+        st.info("No course notes yet. Use the + button above to create a standalone test from a private upload.")
+
+    for subject in subjects:
+        try:
+            standalone_tests = get_teacher_live_tests(
+                None, subject_id=subject["subject_id"]
+            )
+        except (APIError, PermissionError, RuntimeError) as error:
+            st.error(f"Could not load standalone tests for {subject['name']}: {error}")
+            continue
+        if not standalone_tests:
+            continue
+        st.markdown(f"#### {escape(str(subject['name']))} · External source tests")
+        for test in standalone_tests:
+            start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
+            start_local = start.astimezone(LOCAL_TIMEZONE)
+            duration_minutes = int(test["duration_minutes"])
+            deadline_local = start_local + timedelta(minutes=duration_minutes)
+            with st.expander(
+                f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time"
+            ):
+                st.write(f"Topics: {', '.join(test.get('topics') or [])}")
+                st.caption(
+                    f"Standalone test · Duration {duration_minutes / 60:g} hour(s) · "
+                    f"Deadline {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
+                )
+                try:
+                    attempts = get_teacher_live_test_attempts(str(test["id"]))
+                except (APIError, PermissionError, RuntimeError) as error:
+                    st.error(f"Could not load student marks: {error}")
+                    continue
+                if attempts:
+                    st.dataframe(
+                        [
+                            {
+                                "Student": row.get("student_name", "Student"),
+                                "Status": row.get("status"),
+                                "Mark": f"{row['score']}%" if row.get("score") is not None else row.get("grading_status", "Pending teacher review").replace("_", " ").title(),
+                                "Submitted": row.get("submitted_at"),
+                            }
+                            for row in attempts
+                        ],
+                        hide_index=True,
+                        width="stretch",
+                    )
+                else:
+                    st.caption("No students have started this test yet.")
+                render_teacher_live_test_review(
+                    test, attempts, key_prefix=f"teacher_standalone_test_{test['id']}"
+                )
 
     notes_by_subject = {}
     for note in notes:

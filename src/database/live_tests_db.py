@@ -170,7 +170,7 @@ def create_live_test(
     if not owned_subject.data:
         raise PermissionError("You can only publish live tests for your own courses.")
     payload = {
-        "note_id": str(note["id"]),
+        "note_id": None if note.get("_standalone_external") else str(note["id"]),
         "subject_id": str(note["subject_id"]),
         "teacher_id": teacher_id,
         "title": title.strip(),
@@ -187,17 +187,21 @@ def create_live_test(
     return response.data[0]
 
 
-def get_teacher_live_tests(note_id: str) -> list[dict]:
+def get_teacher_live_tests(note_id: str | None, subject_id: int | str | None = None) -> list[dict]:
     teacher_id = _teacher_id()
     client = get_supabase_admin_client()
-    response = (
+    query = (
         client.table("course_live_tests")
         .select("id,note_id,subject_id,teacher_id,title,topics,scheduled_start,duration_minutes,created_at,questions,results_published,results_published_at,show_mcq_correct_answers")
-        .eq("note_id", str(note_id))
         .eq("teacher_id", teacher_id)
-        .order("scheduled_start")
-        .execute()
     )
+    if note_id is None:
+        query = query.is_("note_id", "null")
+        if subject_id is not None:
+            query = query.eq("subject_id", str(subject_id))
+    else:
+        query = query.eq("note_id", str(note_id))
+    response = query.order("scheduled_start").execute()
     return response.data or []
 
 
@@ -240,21 +244,23 @@ def get_teacher_live_test_attempts(test_id: str) -> list[dict]:
 
 
 def get_student_live_tests(
-    note_id: str, subject_id: int | str, student_id: int | str,
+    note_id: str | None, subject_id: int | str, student_id: int | str,
     *, active_attempt_ids: set[str] | None = None,
 ) -> list[dict]:
     student_id = _student_id(student_id)
     client = get_supabase_admin_client()
     if not _student_enrolled(client, student_id, str(subject_id)):
         return []
-    response = (
+    query = (
         client.table("course_live_tests")
         .select("id,note_id,subject_id,title,topics,scheduled_start,duration_minutes,questions,results_published,show_mcq_correct_answers")
-        .eq("note_id", str(note_id))
         .eq("subject_id", str(subject_id))
-        .order("scheduled_start")
-        .execute()
     )
+    if note_id is None:
+        query = query.is_("note_id", "null")
+    else:
+        query = query.eq("note_id", str(note_id))
+    response = query.order("scheduled_start").execute()
     tests = response.data or []
     if not tests:
         return []
@@ -323,6 +329,26 @@ def get_student_live_tests(
         test["attempt"] = attempt
         test["availability"] = "upcoming" if now < start else "closed" if now >= end else "open"
     return tests
+
+
+def get_student_live_test_subjects(student_id: int | str) -> list[dict]:
+    student_id = _student_id(student_id)
+    client = get_supabase_admin_client()
+    response = (
+        client.table("subject_students")
+        .select("subject_id,subjects(name,subject_code)")
+        .eq("student_id", student_id)
+        .execute()
+    )
+    subjects = []
+    for enrollment in response.data or []:
+        subject = enrollment.get("subjects") or {}
+        subjects.append({
+            "subject_id": enrollment["subject_id"],
+            "subject_name": subject.get("name", "Course"),
+            "subject_code": subject.get("subject_code", ""),
+        })
+    return subjects
 
 
 def begin_live_test(test_id: str, student_id: int | str) -> dict:
