@@ -48,6 +48,9 @@
       let warningToastTimer;
       let timerPill;
       let onParentTestSubmit;
+      let questionKeys = [];
+      let autosaveTimer;
+      let lastQuestionAnswers = [];
 
       const showWarning = message => {
         if (!parentDocument) return;
@@ -69,10 +72,10 @@
         warningToastTimer = setTimeout(() => { if (warningToast) warningToast.hidden = true; }, 6000);
       };
 
-      const send = (state, reason = "") => window.parent.postMessage({
+      const send = (state, reason = "", answers = undefined) => window.parent.postMessage({
         isStreamlitMessage: true,
         type: "streamlit:setComponentValue",
-        value: { state, reason, updated_at: Date.now() }
+        value: { state, reason, answers, updated_at: Date.now() }
       }, "*");
 
       const stopMonitoring = () => {
@@ -80,6 +83,7 @@
         starting = false;
         if (motionTimer) clearInterval(motionTimer);
         if (countdownTimer) clearInterval(countdownTimer);
+        if (autosaveTimer) clearInterval(autosaveTimer);
         if (recognizer) { try { recognizer.stop(); } catch (_) {} }
         if (landmarker) { try { landmarker.close(); } catch (_) {} }
         if (poseLandmarker) { try { poseLandmarker.close(); } catch (_) {} }
@@ -89,6 +93,8 @@
         if (timerPill) timerPill.remove();
         clearTimeout(warningToastTimer);
         if (parentDocument) {
+          parentDocument.removeEventListener("input", updateQuestionPalette);
+          parentDocument.removeEventListener("change", updateQuestionPalette);
           if (onPageVisibilityChange) parentDocument.removeEventListener("visibilitychange", onPageVisibilityChange);
           if (onFullscreenChange) parentDocument.removeEventListener("fullscreenchange", onFullscreenChange);
           if (onParentTestSubmit) parentDocument.removeEventListener("submit", onParentTestSubmit, true);
@@ -139,10 +145,12 @@
         if (event.data?.type !== "streamlit:render") return;
         const args = event.data.args || {};
         if (args.end_at) testEndAt = Date.parse(args.end_at);
+        if (Array.isArray(args.question_keys)) questionKeys = args.question_keys;
       });
       window.addEventListener("streamlit:render", event => {
         const args = event.detail?.args || {};
         if (args.end_at) testEndAt = Date.parse(args.end_at);
+        if (Array.isArray(args.question_keys)) questionKeys = args.question_keys;
       });
       window.parent.postMessage({
         isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1
@@ -150,6 +158,54 @@
       window.parent.postMessage({
         isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: 450
       }, "*");
+
+      const collectQuestionAnswers = () => questionKeys.map(item => {
+        const wrapper = parentDocument?.querySelector(`.${CSS.escape(item.key)}`);
+        if (!wrapper) return { answer: item.type === "theory" ? "" : null, marked_for_review: false };
+        const marked = wrapper.querySelector('input[type="checkbox"]')?.checked || false;
+        let answer = null;
+        if (item.type === "theory") {
+          answer = wrapper.querySelector("textarea")?.value || "";
+        } else {
+          const radios = Array.from(wrapper.querySelectorAll('input[type="radio"]'));
+          const checked = wrapper.querySelector('input[type="radio"]:checked');
+          answer = checked ? radios.indexOf(checked) : null;
+        }
+        return { answer, marked_for_review: marked };
+      });
+
+      const updateQuestionPalette = () => {
+        const palette = parentDocument?.getElementById("live-test-question-palette");
+        if (!palette) return;
+        const answers = collectQuestionAnswers();
+        palette.querySelectorAll("button[data-question-index]").forEach(button => {
+          const index = Number(button.dataset.questionIndex);
+          const item = questionKeys[index];
+          if (!item) return;
+          const value = answers[index]?.answer;
+          const hasAnswer = item.type === "theory" ? Boolean(String(value || "").trim()) : Number.isInteger(value);
+          const review = answers[index]?.marked_for_review;
+          button.textContent = `${review ? "★ " : ""}Q${index + 1} · ${hasAnswer ? "Answered" : "Unanswered"}`;
+          button.setAttribute("aria-label", `Question ${index + 1}, ${hasAnswer ? "answered" : "unanswered"}${review ? ", marked for review" : ""}`);
+          button.style.background = review ? "#fff1b8" : hasAnswer ? "#d8f3dc" : "#f1f5f9";
+          button.onclick = () => {
+            parentDocument.querySelector(`.${CSS.escape(item.key)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+          };
+        });
+        parentDocument.querySelectorAll(".live-test-word-counter").forEach(counter => {
+          const index = Number(counter.dataset.questionIndex);
+          const item = questionKeys[index];
+          const wrapper = item && parentDocument.querySelector(`.${CSS.escape(item.key)}`);
+          const words = (wrapper?.querySelector("textarea")?.value || "").trim().split(/\s+/).filter(Boolean).length;
+          const limit = Number(counter.dataset.wordLimit || 0);
+          counter.textContent = `Word count: ${words}${limit ? ` / ${limit} words` : " words"}`;
+          counter.classList.toggle("over-limit", Boolean(limit && words > limit));
+        });
+        if (active && JSON.stringify(answers) !== JSON.stringify(lastQuestionAnswers)) {
+          lastQuestionAnswers = answers;
+          send("autosave", "", answers);
+        }
+      };
 
       start.addEventListener("click", async () => {
         start.disabled = true;
@@ -166,6 +222,11 @@
           }
           parentWindow = window.parent;
           parentDocument = parentWindow.document;
+          parentDocument.addEventListener("input", updateQuestionPalette);
+          parentDocument.addEventListener("change", updateQuestionPalette);
+          onParentTestSubmit = event => {
+            if (event.target?.closest?.(".st-key-live_test_fullscreen form")) stopMonitoring();
+          };
           if (!parentDocument.documentElement.requestFullscreen) {
             throw new Error("Full-screen mode is unavailable in this browser.");
           }
@@ -296,6 +357,10 @@
             };
             updateCountdown();
             countdownTimer = setInterval(updateCountdown, 1000);
+            lastQuestionAnswers = [];
+            updateQuestionPalette();
+            if (autosaveTimer) clearInterval(autosaveTimer);
+            autosaveTimer = setInterval(updateQuestionPalette, 2500);
           };
 
           const runFaceCheck = () => {

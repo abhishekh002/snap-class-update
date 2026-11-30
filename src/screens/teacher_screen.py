@@ -11,7 +11,11 @@ from src.database.live_tests_db import (
 from src.components.dialog_upload_note import upload_note_dialog
 from src.components.dialog_blackboard_digitizer import blackboard_digitizer_dialog
 from src.components.assessment_flow import render_assessment_tab
-from src.components.live_test import LOCAL_TIMEZONE, render_live_test_tab
+from src.components.live_test import (
+    LOCAL_TIMEZONE,
+    render_live_test_tab,
+    render_teacher_live_test_review,
+)
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
 
@@ -390,10 +394,9 @@ def _teacher_note_assessment_dialog(note: dict):
 def _teacher_note_live_test_dialog(note: dict):
     st.markdown("#### Set up a live test for this course note")
     st.markdown(
-        "1. Enter a title and topics. Questions are generated from the course note "
-        "text when it can be read.\n"
+        "1. Enter a title and topics. You can create questions yourself or generate a draft from the course note.\n"
         "2. Choose the start date, India time, duration, and question count.\n"
-        "3. Generate questions, review every question and answer key, set each question's points, then publish.\n\n"
+        "3. Add MCQ and Theory questions, edit and reorder them, set their marks, then publish.\n\n"
         "Published tests appear in the student dashboard under **Live Tests**, "
         "between **Assessments** and **Learning Hub**."
     )
@@ -537,17 +540,17 @@ def teacher_tab_live_tests():
     )
     _teacher_section_header(
         "Course Live Tests",
-        "Create, schedule, and review AI-generated tests linked to your course notes.",
+        "Create, schedule, grade, and publish mixed MCQ and written tests for your course notes.",
         "Teacher tools",
     )
     st.info(
-        "Choose a course note to begin. Enter the topics and schedule, generate "
-        "the questions, review every question and answer key, set the points for each question, then publish. "
+        "Choose a course note to begin. Enter the topics and schedule, create questions manually or with AI, "
+        "review every question and answer key, set marks, then publish. "
         "Students will see published tests in their Live Tests dashboard."
     )
     st.caption(
-        "AI generates the multiple-choice questions. Submitted tests are marked "
-        "automatically against the answer key you reviewed, and scores appear below."
+        "MCQ questions are marked automatically. Gemini suggests marks and feedback for written answers; "
+        "review submissions and approve marks before publishing results to students."
     )
     try:
         notes = get_notes_for_teacher(teacher_id)
@@ -618,11 +621,7 @@ def teacher_tab_live_tests():
                                     {
                                         "Student": row.get("student_name", "Student"),
                                         "Status": row.get("status"),
-                                        "Mark": (
-                                            f"{row['points_earned']:g} / {row['points_total']:g} marks "
-                                            f"({row['score']}%)"
-                                            if row.get("score") is not None else "—"
-                                        ),
+                                        "Mark": f"{row['score']}%" if row.get("score") is not None else row.get("grading_status", "Pending teacher review").replace("_", " ").title(),
                                         "Submitted": row.get("submitted_at"),
                                     }
                                     for row in attempts
@@ -647,6 +646,9 @@ def teacher_tab_live_tests():
                             )
                         else:
                             st.caption("No students have started this live test yet.")
+                        render_teacher_live_test_review(
+                            test, attempts, key_prefix=f"teacher_dashboard_test_{test['id']}"
+                        )
 
 
 def teacher_tab_take_attendance():
