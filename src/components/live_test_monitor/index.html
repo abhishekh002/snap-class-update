@@ -16,7 +16,7 @@
     <div class="box">
       <video id="preview" autoplay muted playsinline></video>
       <p id="status">Start the monitored test to enable your camera and microphone.</p>
-      <p id="instructions">Allow camera and microphone, choose <strong>Entire screen</strong> when prompted, and keep the test in full screen. Switching tabs/apps, leaving full screen, or stopping screen share cancels the test. Movement and speech receive three warnings before cancellation.</p>
+      <p id="instructions">Allow camera and microphone, choose <strong>Entire screen</strong> when prompted, and keep the test in full screen. Switching tabs/apps, leaving full screen, or stopping screen share cancels the test. Sustained looking away and speech receive three warnings; ordinary small movements are ignored.</p>
       <button id="start">Share entire screen &amp; start test</button>
     </div>
     <script type="module">
@@ -104,7 +104,7 @@
         nextWarningAt = now + 6000;
         if (warningCount < 3) {
           warningCount += 1;
-          warningMessage = `Warning ${warningCount} of 3: ${reason}. Please stay in view and remain silent.`;
+          warningMessage = `Warning ${warningCount} of 3: ${reason}. Please face the test and remain silent.`;
           warningExpiresAt = now + 6000;
           status.textContent = warningMessage;
           showWarning(warningMessage);
@@ -118,7 +118,7 @@
         if (Date.now() < warningExpiresAt) {
           return `${warningMessage} · ${countdown}.`;
         }
-        return `Live AI monitoring is on · ${countdown}. Entire screen is shared; stay in full screen. Movement and speech receive three warnings.`;
+        return `Live AI monitoring is on · ${countdown}. Entire screen is shared; stay in full screen. Sustained looking away and speech receive three warnings.`;
       };
 
       const cancel = (reason, state = "cancelled") => {
@@ -237,9 +237,7 @@
           });
           if (stopped) { stopMonitoring(); return; }
 
-          const reference = { noseX: null, noseY: null, centerX: null, centerY: null };
-          let poseReference = null;
-          let poseBaselineFrames = 0;
+          const reference = { yaw: null, pitch: null };
           let baselineFrames = 0;
           let movementHits = 0;
           let missingFaceSince = null;
@@ -277,33 +275,24 @@
 
             const face = faces[0];
             const nose = face[1];
-            const centerX = face.reduce((sum, point) => sum + point.x, 0) / face.length;
-            const centerY = face.reduce((sum, point) => sum + point.y, 0) / face.length;
-            const body = poses[0] || [];
-            if (body.length) {
-              if (!poseReference) poseReference = body.map(() => ({ x: 0, y: 0, count: 0 }));
-              body.forEach((point, index) => {
-                if (point.visibility == null || point.visibility > 0.55) {
-                  poseReference[index].x += point.x;
-                  poseReference[index].y += point.y;
-                  poseReference[index].count++;
-                }
-              });
-              poseBaselineFrames++;
-            }
-            if (baselineFrames < 6) {
-              reference.noseX = (reference.noseX ?? 0) + nose.x / 6;
-              reference.noseY = (reference.noseY ?? 0) + nose.y / 6;
-              reference.centerX = (reference.centerX ?? 0) + centerX / 6;
-              reference.centerY = (reference.centerY ?? 0) + centerY / 6;
+            const leftEye = face[33];
+            const rightEye = face[263];
+            const eyeWidth = leftEye && rightEye
+              ? Math.hypot(rightEye.x - leftEye.x, rightEye.y - leftEye.y)
+              : 0;
+            if (eyeWidth < 0.001) return;
+            const eyeCenterX = (leftEye.x + rightEye.x) / 2;
+            const eyeCenterY = (leftEye.y + rightEye.y) / 2;
+            // Normalize nose position by eye distance to estimate head turn
+            // and looking down, independent of how close the student sits.
+            const headYaw = (nose.x - eyeCenterX) / eyeWidth;
+            const headPitch = (nose.y - eyeCenterY) / eyeWidth;
+            if (baselineFrames < 20) {
+              reference.yaw = (reference.yaw ?? 0) + headYaw / 20;
+              reference.pitch = (reference.pitch ?? 0) + headPitch / 20;
               baselineFrames++;
-              if (baselineFrames === 6) {
-                if (poseBaselineFrames) {
-                  poseReference = poseReference.map(point => point.count
-                    ? { x: point.x / point.count, y: point.y / point.count }
-                    : null);
-                }
-                status.textContent = "Monitoring is on in full screen with your entire screen shared. Switching away or stopping sharing cancels; movement and speech receive three warnings.";
+              if (baselineFrames === 20) {
+                status.textContent = "Monitoring is on in full screen with your entire screen shared. Switching away or stopping sharing cancels; sustained looking away and speech receive three warnings. Normal small movements are ignored.";
                 send("active");
                 countdownTimer = setInterval(() => {
                   const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
@@ -317,59 +306,24 @@
               return;
             }
 
-            const headShift = Math.hypot(nose.x - reference.noseX, nose.y - reference.noseY);
-            const faceShift = Math.hypot(centerX - reference.centerX, centerY - reference.centerY);
-            let bodyShift = 0;
-            if (poseReference && body.length) {
-              // Track torso landmarks only. Hands and legs often move naturally
-              // while a student writes or adjusts their seating position.
-              [11, 12, 23, 24].forEach(index => {
-                const point = body[index];
-                const baseline = poseReference[index];
-                if (point && baseline && (point.visibility == null || point.visibility > 0.7)) {
-                  bodyShift = Math.max(bodyShift, Math.hypot(point.x - baseline.x, point.y - baseline.y));
-                }
-              });
-            }
-            const significantMovement = headShift > 0.10 || faceShift > 0.085 || bodyShift > 0.16;
-            movementHits = significantMovement
+            // Small posture shifts are normal. Only a sustained turn away from
+            // the screen or sustained downward look can trigger a warning.
+            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.32
+              || Math.abs(headPitch - reference.pitch) > 0.42;
+            movementHits = lookingAway
               ? movementHits + 1
-              : Math.max(0, movementHits - 1);
-            if (movementHits >= 18) {
-              reportDisturbance("Sustained head or torso movement detected");
-              // Recalibrate around the new posture so holding still after one
-              // movement does not keep producing warnings and cancel the test.
-              reference.noseX = nose.x;
-              reference.noseY = nose.y;
-              reference.centerX = centerX;
-              reference.centerY = centerY;
-              if (poseReference && body.length) {
-                [11, 12, 23, 24].forEach(index => {
-                  const point = body[index];
-                  if (point && (point.visibility == null || point.visibility > 0.7)) {
-                    poseReference[index] = { x: point.x, y: point.y };
-                  }
-                });
-              }
+              : Math.max(0, movementHits - 2);
+            if (movementHits >= 30) {
+              reportDisturbance("Sustained head turn or looking away detected");
+              // Recalibrate to the new neutral direction so a harmless glance
+              // does not keep triggering warnings while the student faces still.
+              reference.yaw = headYaw;
+              reference.pitch = headPitch;
               movementHits = 0;
-            } else if (!significantMovement) {
-              // Slowly follow tiny, harmless posture/camera drift.
-              reference.noseX = reference.noseX * 0.995 + nose.x * 0.005;
-              reference.noseY = reference.noseY * 0.995 + nose.y * 0.005;
-              reference.centerX = reference.centerX * 0.995 + centerX * 0.005;
-              reference.centerY = reference.centerY * 0.995 + centerY * 0.005;
-              if (poseReference && body.length) {
-                [11, 12, 23, 24].forEach(index => {
-                  const point = body[index];
-                  const baseline = poseReference[index];
-                  if (point && baseline && (point.visibility == null || point.visibility > 0.7)) {
-                    poseReference[index] = {
-                      x: baseline.x * 0.995 + point.x * 0.005,
-                      y: baseline.y * 0.995 + point.y * 0.005
-                    };
-                  }
-                });
-              }
+            } else if (!lookingAway) {
+              // Follow tiny tracking drift without treating it as misconduct.
+              reference.yaw = reference.yaw * 0.995 + headYaw * 0.005;
+              reference.pitch = reference.pitch * 0.995 + headPitch * 0.005;
             }
           };
 
@@ -404,7 +358,7 @@
             }
           };
           recognizer.start();
-          status.textContent = "Screen share and full screen are active. Speech recognition is starting; movement and speech warnings are enabled.";
+          status.textContent = "Screen share and full screen are active. Speech recognition is starting; sustained looking-away and speech warnings are enabled.";
         } catch (error) {
           active = false;
           stopMonitoring();
