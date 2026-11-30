@@ -266,7 +266,12 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         return
 
     if event.get("state") != "active":
-        st.info("The test begins after camera, face tracking, and voice monitoring are ready.")
+        st.info(
+            "The test begins after camera, entire-screen sharing, full-screen mode, "
+            "face tracking, and voice monitoring are ready. "
+            "Repeated movement, speech, leaving camera view, or another person may trigger "
+            "up to three warnings; another disturbance after the third warning cancels the test."
+        )
         return
 
     st.markdown(f"#### {escape(attempt_session['title'])}")
@@ -345,7 +350,7 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
             else:
                 attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
                 acknowledge = st.checkbox(
-                    "I read the test instructions: keep my face and body in view, stay still and silent. Movement or recognized speech cancels the attempt.",
+                    "I read the instructions: share Entire screen and keep the test in full screen. Switching tabs/apps, exiting full screen, or stopping screen share cancels immediately. Repeated movement, recognized speech, leaving camera view, or another person receives three warnings before cancellation.",
                     key=f"live_test_ack_{test['id']}_{student_id}",
                 )
                 if st.button(

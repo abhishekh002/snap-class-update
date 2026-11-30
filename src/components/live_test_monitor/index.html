@@ -9,13 +9,15 @@
       button { margin-top: 10px; padding: 9px 14px; border: 1px solid #ffe165; border-radius: 3px; background: #ffe165; color: #121212; font-weight: 700; cursor: pointer; }
       button:disabled { opacity: .55; cursor: default; }
       #status { margin: 8px 0 0; }
+      #instructions { margin: 8px 0 0; color: #555; font-size: 12px; line-height: 1.45; }
     </style>
   </head>
   <body>
     <div class="box">
       <video id="preview" autoplay muted playsinline></video>
       <p id="status">Start the monitored test to enable your camera and microphone.</p>
-      <button id="start">Start monitored test</button>
+      <p id="instructions">Allow camera and microphone, choose <strong>Entire screen</strong> when prompted, and keep the test in full screen. Switching tabs/apps, leaving full screen, or stopping screen share cancels the test. Movement and speech receive three warnings before cancellation.</p>
+      <button id="start">Share entire screen &amp; start test</button>
     </div>
     <script type="module">
       const video = document.getElementById("preview");
@@ -26,9 +28,21 @@
       let landmarker;
       let poseLandmarker;
       let active = false;
+      let starting = false;
       let stopped = false;
       let motionTimer;
       let countdownTimer;
+      let warningCount = 0;
+      let nextWarningAt = 0;
+      let warningMessage = "";
+      let warningExpiresAt = 0;
+      let displayStream;
+      let parentDocument;
+      let parentWindow;
+      let onPageVisibilityChange;
+      let onParentWindowBlur;
+      let onParentPageHide;
+      let onFullscreenChange;
       let testEndAt = null;
 
       const send = (state, reason = "") => window.parent.postMessage({
@@ -39,18 +53,53 @@
 
       const stopMonitoring = () => {
         stopped = true;
+        starting = false;
         if (motionTimer) clearInterval(motionTimer);
         if (countdownTimer) clearInterval(countdownTimer);
         if (recognizer) { try { recognizer.stop(); } catch (_) {} }
         if (landmarker) { try { landmarker.close(); } catch (_) {} }
         if (poseLandmarker) { try { poseLandmarker.close(); } catch (_) {} }
+        if (displayStream) displayStream.getTracks().forEach(track => track.stop());
         if (stream) stream.getTracks().forEach(track => track.stop());
+        if (parentDocument) {
+          if (onPageVisibilityChange) parentDocument.removeEventListener("visibilitychange", onPageVisibilityChange);
+          if (onFullscreenChange) parentDocument.removeEventListener("fullscreenchange", onFullscreenChange);
+          if (parentDocument.fullscreenElement) parentDocument.exitFullscreen().catch(() => {});
+        }
+        if (parentWindow) {
+          if (onParentWindowBlur) parentWindow.removeEventListener("blur", onParentWindowBlur);
+          if (onParentPageHide) parentWindow.removeEventListener("pagehide", onParentPageHide);
+        }
         video.srcObject = null;
       };
 
-      const cancel = (reason, state = "cancelled") => {
+      const reportDisturbance = reason => {
         if (!active || stopped) return;
+        const now = Date.now();
+        if (now < nextWarningAt) return;
+        nextWarningAt = now + 6000;
+        if (warningCount < 3) {
+          warningCount += 1;
+          warningMessage = `Warning ${warningCount} of 3: ${reason}. Please stay in view and remain silent.`;
+          warningExpiresAt = now + 6000;
+          status.textContent = warningMessage;
+          return;
+        }
+        cancel(`${reason} continued after three warnings`);
+      };
+
+      const monitoringStatus = remaining => {
+        const countdown = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} remaining`;
+        if (Date.now() < warningExpiresAt) {
+          return `${warningMessage} · ${countdown}.`;
+        }
+        return `Live AI monitoring is on · ${countdown}. Entire screen is shared; stay in full screen. Movement and speech receive three warnings.`;
+      };
+
+      const cancel = (reason, state = "cancelled") => {
+        if ((!active && !starting) || stopped) return;
         active = false;
+        starting = false;
         stopMonitoring();
         status.textContent = state === "expired" ? "Test time is over." : `Test cancelled: ${reason}.`;
         start.disabled = true;
@@ -70,19 +119,66 @@
         isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1
       }, "*");
       window.parent.postMessage({
-        isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: 390
+        isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: 450
       }, "*");
 
       start.addEventListener("click", async () => {
         start.disabled = true;
-        status.textContent = "Starting camera, speech recognition, and AI body tracking…";
+        starting = true;
+        stopped = false;
+        status.textContent = "Choose Entire screen, allow camera and microphone, and enter full screen…";
         try {
           const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
           if (!SpeechRecognition) {
             throw new Error("Speech recognition is unavailable in this browser. Use a recent version of Chrome or Edge.");
           }
+          if (!navigator.mediaDevices?.getDisplayMedia) {
+            throw new Error("Screen sharing is unavailable. Use a recent browser over HTTPS or localhost.");
+          }
+          parentWindow = window.parent;
+          parentDocument = parentWindow.document;
+          if (!parentDocument.documentElement.requestFullscreen) {
+            throw new Error("Full-screen mode is unavailable in this browser.");
+          }
 
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          const results = await Promise.allSettled([
+            navigator.mediaDevices.getDisplayMedia({
+              video: { displaySurface: "monitor" },
+              audio: false,
+              monitorTypeSurfaces: "include",
+              selfBrowserSurface: "exclude",
+              preferCurrentTab: false,
+            }),
+            navigator.mediaDevices.getUserMedia({ video: true, audio: true }),
+            parentDocument.documentElement.requestFullscreen(),
+          ]);
+          if (results[0].status === "fulfilled") displayStream = results[0].value;
+          if (results[1].status === "fulfilled") stream = results[1].value;
+          const failedRequest = results.find(result => result.status === "rejected");
+          if (failedRequest) throw failedRequest.reason;
+
+          const displayTrack = displayStream.getVideoTracks()[0];
+          if (!displayTrack || displayTrack.getSettings().displaySurface !== "monitor") {
+            throw new Error("Choose Entire screen in the browser sharing dialog. The test requires full-screen sharing.");
+          }
+          displayTrack.addEventListener("ended", () => cancel("screen sharing was stopped"));
+          onPageVisibilityChange = () => {
+            if ((active || starting) && parentDocument.visibilityState !== "visible") cancel("you switched away from the test");
+          };
+          onParentWindowBlur = () => {
+            if (active || starting) cancel("you switched away from the test window");
+          };
+          onParentPageHide = () => {
+            if (active || starting) cancel("the test page was closed or left");
+          };
+          onFullscreenChange = () => {
+            if ((active || starting) && !parentDocument.fullscreenElement) cancel("full-screen mode was exited");
+          };
+          parentDocument.addEventListener("visibilitychange", onPageVisibilityChange);
+          parentWindow.addEventListener("blur", onParentWindowBlur);
+          parentWindow.addEventListener("pagehide", onParentPageHide);
+          parentDocument.addEventListener("fullscreenchange", onFullscreenChange);
+
           video.srcObject = stream;
           await video.play();
 
@@ -103,6 +199,7 @@
             minFaceDetectionConfidence: 0.55,
             minTrackingConfidence: 0.55
           });
+          if (stopped) { stopMonitoring(); return; }
           poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
             baseOptions: {
               modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
@@ -113,6 +210,7 @@
             minPoseDetectionConfidence: 0.55,
             minTrackingConfidence: 0.55
           });
+          if (stopped) { stopMonitoring(); return; }
 
           const reference = { noseX: null, noseY: null, centerX: null, centerY: null };
           let poseReference = null;
@@ -123,6 +221,7 @@
           let lastVideoTime = -1;
           const startTime = Date.now();
           active = true;
+          starting = false;
           stopped = false;
 
           const runFaceCheck = () => {
@@ -133,17 +232,19 @@
             const poseResult = poseLandmarker.detectForVideo(video, performance.now());
             const poses = poseResult.landmarks || [];
             if (faces.length > 1) {
-              cancel("more than one face was detected");
+              reportDisturbance("More than one face detected");
               return;
             }
             if (poses.length > 1) {
-              cancel("more than one person was detected");
+              reportDisturbance("Another person detected");
               return;
             }
             if (faces.length === 0) {
               if (Date.now() - startTime > 3000) {
                 missingFaceSince ??= Date.now();
-                if (Date.now() - missingFaceSince > 1500) cancel("your face left the camera view");
+                if (Date.now() - missingFaceSince > 1500) {
+                  reportDisturbance("Face not visible in the camera");
+                }
               }
               return;
             }
@@ -177,7 +278,7 @@
                     ? { x: point.x / point.count, y: point.y / point.count }
                     : null);
                 }
-                status.textContent = "Live AI monitoring is on. Stay in view, keep still, and do not speak.";
+                status.textContent = "Monitoring is on in full screen with your entire screen shared. Switching away or stopping sharing cancels; movement and speech receive three warnings.";
                 send("active");
                 countdownTimer = setInterval(() => {
                   const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
@@ -185,9 +286,7 @@
                     cancel("scheduled test time is over", "expired");
                     return;
                   }
-                  const minutes = Math.floor(remaining / 60);
-                  const seconds = remaining % 60;
-                  status.textContent = `Live AI monitoring is on · ${minutes}:${String(seconds).padStart(2, "0")} remaining. Stay in view, keep still, and do not speak.`;
+                  status.textContent = monitoringStatus(remaining);
                 }, 1000);
               }
               return;
@@ -207,7 +306,7 @@
             movementHits = headShift > 0.045 || faceShift > 0.04 || bodyShift > 0.075
               ? movementHits + 1
               : Math.max(0, movementHits - 1);
-            if (movementHits >= 3) cancel("AI detected body or head movement");
+            if (movementHits >= 8) reportDisturbance("Repeated head or body movement detected");
           };
 
           motionTimer = setInterval(() => {
@@ -221,8 +320,8 @@
           recognizer.lang = navigator.language || "en-US";
           recognizer.onresult = event => {
             for (let i = event.resultIndex; i < event.results.length; i++) {
-              if (event.results[i][0]?.transcript?.trim()) {
-                cancel("speech was recognized");
+              if (event.results[i].isFinal && event.results[i][0]?.transcript?.trim()) {
+                reportDisturbance("Speech detected");
                 return;
               }
             }
@@ -241,7 +340,7 @@
             }
           };
           recognizer.start();
-          status.textContent = "Speech recognition is starting. Keep still, stay in view, and do not speak.";
+          status.textContent = "Screen share and full screen are active. Speech recognition is starting; movement and speech warnings are enabled.";
         } catch (error) {
           active = false;
           stopMonitoring();
