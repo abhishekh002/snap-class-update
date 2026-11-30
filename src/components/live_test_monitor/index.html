@@ -170,7 +170,10 @@
             throw new Error("Full-screen mode is unavailable in this browser.");
           }
 
+          // Enter full screen while the Start button's user gesture is still
+          // available, before any native permission picker takes focus.
           const results = await Promise.allSettled([
+            parentDocument.documentElement.requestFullscreen(),
             navigator.mediaDevices.getDisplayMedia({
               video: { displaySurface: "monitor" },
               audio: false,
@@ -179,12 +182,17 @@
               preferCurrentTab: false,
             }),
             navigator.mediaDevices.getUserMedia({ video: true, audio: true }),
-            parentDocument.documentElement.requestFullscreen(),
           ]);
-          if (results[0].status === "fulfilled") displayStream = results[0].value;
-          if (results[1].status === "fulfilled") stream = results[1].value;
+          if (results[1].status === "fulfilled") displayStream = results[1].value;
+          if (results[2].status === "fulfilled") stream = results[2].value;
+          if (results[0].status === "rejected") {
+            throw new Error("The browser did not enter full screen. Allow full-screen mode and click Start again.");
+          }
           const failedRequest = results.find(result => result.status === "rejected");
           if (failedRequest) throw failedRequest.reason;
+          if (!parentDocument.fullscreenElement) {
+            throw new Error("The browser did not enter full screen. Click Start again and allow full-screen mode.");
+          }
 
           const displayTrack = displayStream.getVideoTracks()[0];
           if (!displayTrack || displayTrack.getSettings().displaySurface !== "monitor") {

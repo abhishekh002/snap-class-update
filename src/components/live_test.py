@@ -203,9 +203,14 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
     for test in tests:
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
         start_local = start.astimezone(LOCAL_TIMEZONE)
+        duration_minutes = int(test["duration_minutes"])
+        deadline_local = start_local + timedelta(minutes=duration_minutes)
         with st.expander(f"{test['title']} · {start_local.strftime('%d %b, %I:%M %p')}"):
             st.write(f"Topics: {', '.join(test.get('topics') or [])}")
-            st.caption(f"Duration: {int(test['duration_minutes']) / 60:g} hour(s)")
+            st.caption(
+                f"Duration: {duration_minutes / 60:g} hour(s) · "
+                f"Deadline: {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
+            )
             try:
                 attempts = get_teacher_live_test_attempts(test["id"])
             except (APIError, PermissionError, RuntimeError) as error:
@@ -368,12 +373,15 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
         attempt = test.get("attempt") or {}
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
         start_local = start.astimezone(LOCAL_TIMEZONE)
+        duration_minutes = int(test["duration_minutes"])
+        deadline_local = start_local + timedelta(minutes=duration_minutes)
         with st.container(border=True):
             st.markdown(f"### {escape(test['title'])}")
             st.write(f"Topics: {', '.join(test.get('topics') or [])}")
             st.caption(
                 f"Starts {start_local.strftime('%A, %d %b %Y at %I:%M %p')} India time · "
-                f"Duration {int(test['duration_minutes']) / 60:g} hour(s) · AI-generated questions"
+                f"Duration {duration_minutes / 60:g} hour(s) · "
+                f"Deadline {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
             )
             session_key = f"live_test_attempt_{test['id']}_{student_id}"
             active_session = st.session_state.get(session_key)

@@ -11,11 +11,11 @@ from src.database.live_tests_db import (
 from src.components.dialog_upload_note import upload_note_dialog
 from src.components.dialog_blackboard_digitizer import blackboard_digitizer_dialog
 from src.components.assessment_flow import render_assessment_tab
-from src.components.live_test import render_live_test_tab
+from src.components.live_test import LOCAL_TIMEZONE, render_live_test_tab
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 from supabase import PostgrestAPIError as APIError
@@ -590,8 +590,18 @@ def teacher_tab_live_tests():
                     continue
 
                 for test in tests:
-                    with st.expander(f"{test['title']} · {test['scheduled_start']}"):
+                    start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
+                    start_local = start.astimezone(LOCAL_TIMEZONE)
+                    duration_minutes = int(test["duration_minutes"])
+                    deadline_local = start_local + timedelta(minutes=duration_minutes)
+                    with st.expander(
+                        f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time"
+                    ):
                         st.write(f"Topics: {', '.join(test.get('topics') or [])}")
+                        st.caption(
+                            f"Duration: {duration_minutes / 60:g} hour(s) · "
+                            f"Deadline: {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
+                        )
                         try:
                             attempts = get_teacher_live_test_attempts(str(test["id"]))
                         except (APIError, PermissionError, RuntimeError) as error:
