@@ -477,12 +477,12 @@
           if (stopped) { stopMonitoring(); return; }
           objectDetector = await ObjectDetector.createFromOptions(vision, {
             baseOptions: {
-              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite",
+              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
               delegate: "CPU"
             },
             runningMode: "VIDEO",
             scoreThreshold: 0.2,
-            maxResults: 15
+            maxResults: 5
           });
           if (stopped) { stopMonitoring(); return; }
 
@@ -550,7 +550,7 @@
             const faces = result.faceLandmarks || [];
             const poseResult = poseLandmarker.detectForVideo(video, performance.now());
             const poses = poseResult.landmarks || [];
-            if (Date.now() - lastObjectCheckAt >= 500) {
+            if (Date.now() - lastObjectCheckAt >= 650) {
               lastObjectCheckAt = Date.now();
               const objectResult = objectDetector.detectForVideo(video, performance.now());
               const prohibited = (objectResult.detections || []).find(detection => {
@@ -562,7 +562,7 @@
               prohibitedObjectHits = prohibited
                 ? prohibitedObjectHits + 1
                 : Math.max(0, prohibitedObjectHits - 0.5);
-              if (prohibitedObjectHits >= 2.5) {
+              if (prohibitedObjectHits >= 2) {
                 const label = prohibited.categories?.[0]?.categoryName || "prohibited item";
                 reportDisturbance(`${label} detected in the camera view`);
                 prohibitedObjectHits = 0;
