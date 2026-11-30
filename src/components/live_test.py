@@ -579,7 +579,7 @@ def _collect_answers(
             saved.get("marked_for_review", False) if isinstance(saved, dict) else False,
         ))
         if question.get("type", "mcq") == "theory":
-            value = str(value or "")[:MAX_THEORY_ANSWER_CHARS]
+            value = str(value or "")[:MAX_STUDENT_ANSWER_CHARS]
             word_limit = question.get("word_limit")
             if word_limit:
                 value = " ".join(value.split()[:int(word_limit)])
