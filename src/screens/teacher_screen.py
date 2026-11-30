@@ -7,6 +7,7 @@ from src.database.notes_db import get_note_download, get_notes_for_teacher, dele
 from src.database.live_tests_db import (
     get_teacher_live_test_attempts,
     get_teacher_live_tests,
+    live_test_deadline,
 )
 from src.components.dialog_upload_note import upload_note_dialog
 from src.components.dialog_blackboard_digitizer import blackboard_digitizer_dialog
@@ -19,7 +20,7 @@ from src.components.live_test import (
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import streamlit as st
 from supabase import PostgrestAPIError as APIError
@@ -618,7 +619,7 @@ def teacher_tab_live_tests():
             start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
             start_local = start.astimezone(LOCAL_TIMEZONE)
             duration_minutes = int(test["duration_minutes"])
-            deadline_local = start_local + timedelta(minutes=duration_minutes)
+            deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
             with st.expander(
                 f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time"
             ):
@@ -687,7 +688,7 @@ def teacher_tab_live_tests():
                     start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
                     start_local = start.astimezone(LOCAL_TIMEZONE)
                     duration_minutes = int(test["duration_minutes"])
-                    deadline_local = start_local + timedelta(minutes=duration_minutes)
+                    deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
                     with st.expander(
                         f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time"
                     ):

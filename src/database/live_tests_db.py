@@ -47,6 +47,20 @@ def _get_test(test_id: str, client=None) -> dict:
     return response.data[0]
 
 
+def live_test_deadline(test: dict) -> datetime:
+    """Return the teacher-selected UTC cutoff, with a legacy-test fallback."""
+    scheduled_end = test.get("scheduled_end")
+    if scheduled_end:
+        end = datetime.fromisoformat(str(scheduled_end).replace("Z", "+00:00"))
+        if end.tzinfo is None:
+            raise ValueError("The live test deadline must include a timezone.")
+        return end.astimezone(timezone.utc)
+    start = datetime.fromisoformat(str(test["scheduled_start"]).replace("Z", "+00:00"))
+    if start.tzinfo is None:
+        raise ValueError("The live test start time must include a timezone.")
+    return start.astimezone(timezone.utc) + timedelta(minutes=int(test["duration_minutes"]))
+
+
 def _question_type(question: dict) -> str:
     return "theory" if question.get("type") == "theory" else "mcq"
 
@@ -142,7 +156,8 @@ def _mcq_marks(question: dict, answer) -> float:
 
 def create_live_test(
     *, note: dict, title: str, topics: list[str], scheduled_start: datetime,
-    duration_minutes: int, questions: list[dict], show_mcq_correct_answers: bool = False,
+    scheduled_end: datetime, duration_minutes: int, questions: list[dict],
+    show_mcq_correct_answers: bool = False,
 ) -> dict:
     teacher_id = _teacher_id()
     if str(note.get("teacher_id")) != teacher_id:
@@ -155,8 +170,12 @@ def create_live_test(
         _validate_question(question)
     if scheduled_start.tzinfo is None:
         raise ValueError("Choose a date and time for the test.")
+    if scheduled_end.tzinfo is None or scheduled_end <= scheduled_start:
+        raise ValueError("The submission deadline must be after the test start time.")
     if scheduled_start.astimezone(timezone.utc) <= _now():
         raise ValueError("Choose a test start time in the future.")
+    if scheduled_end.astimezone(timezone.utc) <= _now():
+        raise ValueError("Choose a submission deadline in the future.")
 
     client = get_supabase_admin_client()
     owned_subject = (
@@ -176,6 +195,7 @@ def create_live_test(
         "title": title.strip(),
         "topics": [topic.strip() for topic in topics if topic.strip()],
         "scheduled_start": scheduled_start.astimezone(timezone.utc).isoformat(),
+        "scheduled_end": scheduled_end.astimezone(timezone.utc).isoformat(),
         "duration_minutes": duration_minutes,
         "questions": questions,
         "results_published": False,
@@ -192,7 +212,7 @@ def get_teacher_live_tests(note_id: str | None, subject_id: int | str | None = N
     client = get_supabase_admin_client()
     query = (
         client.table("course_live_tests")
-        .select("id,note_id,subject_id,teacher_id,title,topics,scheduled_start,duration_minutes,created_at,questions,results_published,results_published_at,show_mcq_correct_answers")
+        .select("id,note_id,subject_id,teacher_id,title,topics,scheduled_start,scheduled_end,duration_minutes,created_at,questions,results_published,results_published_at,show_mcq_correct_answers")
         .eq("teacher_id", teacher_id)
     )
     if note_id is None:
@@ -253,7 +273,7 @@ def get_student_live_tests(
         return []
     query = (
         client.table("course_live_tests")
-        .select("id,note_id,subject_id,title,topics,scheduled_start,duration_minutes,questions,results_published,show_mcq_correct_answers")
+        .select("id,note_id,subject_id,title,topics,scheduled_start,scheduled_end,duration_minutes,questions,results_published,show_mcq_correct_answers")
         .eq("subject_id", str(subject_id))
     )
     if note_id is None:
@@ -276,12 +296,18 @@ def get_student_live_tests(
     for test in tests:
         questions = test.pop("questions", [])
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-        end = start + timedelta(minutes=int(test["duration_minutes"]))
+        end = live_test_deadline(test)
         test["ends_at"] = end.isoformat()
         attempt = attempts_by_test.get(test["id"])
+        attempt_end = None
+        if attempt and attempt.get("started_at"):
+            attempt_start = datetime.fromisoformat(attempt["started_at"].replace("Z", "+00:00"))
+            attempt_end = min(
+                attempt_start + timedelta(minutes=int(test["duration_minutes"])), end
+            )
         if (
-            attempt and attempt["status"] == "in_progress" and now >= end
-            and str(test["id"]) not in (active_attempt_ids or set())
+            attempt and attempt["status"] == "in_progress" and attempt_end
+            and now >= attempt_end and str(test["id"]) not in (active_attempt_ids or set())
         ):
             expired = (
                 client.table("course_live_test_attempts")
@@ -358,12 +384,12 @@ def begin_live_test(test_id: str, student_id: int | str) -> dict:
     if not _student_enrolled(client, student_id, str(test["subject_id"])):
         raise PermissionError("You are not enrolled in this course.")
     start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-    end = start + timedelta(minutes=int(test["duration_minutes"]))
+    end = live_test_deadline(test)
     now = _now()
     if now < start:
         raise ValueError("This live test has not started yet.")
     if now >= end:
-        raise ValueError("The scheduled time for this live test has ended.")
+        raise ValueError("You missed this live test. Its submission deadline has passed.")
 
     response = (
         client.table("course_live_test_attempts")
@@ -392,6 +418,16 @@ def begin_live_test(test_id: str, student_id: int | str) -> dict:
             raise RuntimeError("Your live test attempt could not be started.")
         attempt = created.data[0]
 
+    attempt_start = datetime.fromisoformat(attempt["started_at"].replace("Z", "+00:00"))
+    attempt_end = min(
+        attempt_start + timedelta(minutes=int(test["duration_minutes"])), end
+    )
+    if now >= attempt_end:
+        client.table("course_live_test_attempts").update({
+            "status": "expired", "submitted_at": now.isoformat()
+        }).eq("test_id", test_id).eq("student_id", student_id).eq("status", "in_progress").execute()
+        raise ValueError("Your test time or submission deadline has passed. This test can no longer be started or submitted.")
+
     safe_questions = []
     for item in test.get("questions", []):
         kind = _question_type(item)
@@ -409,7 +445,7 @@ def begin_live_test(test_id: str, student_id: int | str) -> dict:
         "attempt": attempt,
         "answers": _normalize_answers(safe_questions, attempt.get("answers")),
         "questions": safe_questions,
-        "ends_at": end.isoformat(),
+        "ends_at": attempt_end.isoformat(),
         "title": test["title"],
         "topics": test.get("topics", []),
     }
@@ -421,6 +457,26 @@ def save_live_test_progress(test_id: str, student_id: int | str, answers: list) 
     test = _get_test(test_id, client)
     if not _student_enrolled(client, student_id, str(test["subject_id"])):
         raise PermissionError("You are not enrolled in this course.")
+    attempt_response = (
+        client.table("course_live_test_attempts")
+        .select("started_at,status")
+        .eq("test_id", test_id)
+        .eq("student_id", student_id)
+        .limit(1)
+        .execute()
+    )
+    if not attempt_response.data or attempt_response.data[0].get("status") != "in_progress":
+        raise ValueError("This test attempt is no longer in progress.")
+    attempt_start = datetime.fromisoformat(attempt_response.data[0]["started_at"].replace("Z", "+00:00"))
+    attempt_end = min(
+        attempt_start + timedelta(minutes=int(test["duration_minutes"])),
+        live_test_deadline(test),
+    )
+    if _now() >= attempt_end:
+        client.table("course_live_test_attempts").update({
+            "status": "expired", "submitted_at": _now().isoformat()
+        }).eq("test_id", test_id).eq("student_id", student_id).eq("status", "in_progress").execute()
+        raise ValueError("The test time or submission deadline has passed. Your answers can no longer be submitted.")
     normalized = _normalize_answers(test.get("questions", []), answers)
     response = (
         client.table("course_live_test_attempts")
@@ -461,12 +517,15 @@ def finish_live_test(
     if attempt["status"] != "in_progress":
         return attempt
 
-    start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-    end = start + timedelta(minutes=int(test["duration_minutes"]))
+    end = live_test_deadline(test)
     now = _now()
-    if status == "expired" and now < end:
+    attempt_start = datetime.fromisoformat(attempt["started_at"].replace("Z", "+00:00"))
+    attempt_end = min(
+        attempt_start + timedelta(minutes=int(test["duration_minutes"])), end
+    )
+    if status == "expired" and now < attempt_end:
         raise ValueError("The test timer has not ended yet.")
-    final_status = "expired" if now >= end and status == "submitted" else status
+    final_status = "expired" if now >= attempt_end and status == "submitted" else status
     questions = test.get("questions", [])
     clean_answers = _normalize_answers(questions, answers)
     evaluations = []

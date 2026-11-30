@@ -25,6 +25,7 @@ from src.database.live_tests_db import (
     get_student_live_test_subjects,
     get_teacher_live_test_attempts,
     get_teacher_live_tests,
+    live_test_deadline,
     publish_live_test_results,
     save_ai_evaluations,
     save_live_test_progress,
@@ -207,7 +208,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         key=f"live_test_topics_{note['id']}",
         placeholder="For example: Photosynthesis, cellular respiration, energy transfer",
     )
-    schedule_col, duration_col, count_col = st.columns(3)
+    schedule_col, deadline_col, duration_col, count_col = st.columns(4)
     with schedule_col:
         test_date = st.date_input(
             "Test date",
@@ -225,6 +226,22 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         duration_hours = st.number_input(
             "Duration (hours)", min_value=0.25, max_value=8.0, value=1.0,
             step=0.25, key=f"live_test_duration_{note['id']}"
+        )
+    default_deadline = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE) + timedelta(
+        minutes=int(round(float(duration_hours) * 60))
+    )
+    with deadline_col:
+        deadline_date = st.date_input(
+            "Submission deadline date",
+            value=default_deadline.date(),
+            min_value=local_today,
+            key=f"live_test_deadline_date_{note['id']}",
+        )
+        deadline_time = st.time_input(
+            "Submission deadline time (India time)",
+            value=default_deadline.time().replace(tzinfo=None),
+            format="12h",
+            key=f"live_test_deadline_time_{note['id']}",
         )
     with count_col:
         question_count = st.number_input(
@@ -449,6 +466,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
             st.session_state[draft_key] = draft
             st.rerun()
         local_start = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE)
+        local_deadline = datetime.combine(deadline_date, deadline_time, tzinfo=LOCAL_TIMEZONE)
         duration_minutes = int(round(float(duration_hours) * 60))
         total_marks = sum(
             float(question.get("max_marks", 0))
@@ -457,7 +475,9 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         )
         st.info(
             f"Scheduled for {local_start.strftime('%d %b %Y, %I:%M %p')} India time · "
-            f"Duration: {duration_minutes / 60:g} hour(s) · Total marks: {total_marks:g}."
+            f"Duration: {duration_minutes / 60:g} hour(s) · "
+            f"Deadline: {local_deadline.strftime('%A, %d %b %Y at %I:%M %p')} India time · "
+            f"Total marks: {total_marks:g}."
         )
         show_mcq_correct_answers = st.checkbox(
             "Show correct MCQ answers to students after results are published",
@@ -474,6 +494,10 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                     f"That start time has passed. Choose a future date and time in "
                     f"India time. Current time: {current_time}."
                 )
+            elif local_deadline <= local_start:
+                st.error("Choose a submission deadline later than the test start time.")
+            elif local_deadline <= datetime.now(LOCAL_TIMEZONE):
+                st.error("Choose a submission deadline in the future.")
             elif not reviewed_questions:
                 st.error("Add at least one question before publishing.")
             elif any(
@@ -496,6 +520,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                         title=draft["title"],
                         topics=draft["topics"],
                         scheduled_start=local_start,
+                        scheduled_end=local_deadline,
                         duration_minutes=duration_minutes,
                         questions=reviewed_questions,
                         show_mcq_correct_answers=show_mcq_correct_answers,
@@ -524,7 +549,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
         start_local = start.astimezone(LOCAL_TIMEZONE)
         duration_minutes = int(test["duration_minutes"])
-        deadline_local = start_local + timedelta(minutes=duration_minutes)
+        deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
         with st.expander(f"{test['title']} · {start_local.strftime('%d %b, %I:%M %p')}"):
             st.write(f"Topics: {', '.join(test.get('topics') or [])}")
             st.caption(
@@ -1038,7 +1063,7 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
         start_local = start.astimezone(LOCAL_TIMEZONE)
         duration_minutes = int(test["duration_minutes"])
-        deadline_local = start_local + timedelta(minutes=duration_minutes)
+        deadline_local = datetime.fromisoformat(test["ends_at"].replace("Z", "+00:00")).astimezone(LOCAL_TIMEZONE)
         with st.container(border=True):
             st.markdown(f"### {escape(test['title'])}")
             st.write(f"Topics: {', '.join(test.get('topics') or [])}")
@@ -1052,6 +1077,11 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
             if active_session:
                 _student_live_test_attempt(test, student_id, active_session)
                 continue
+            if test.get("availability") == "open" and not attempt:
+                notification_key = f"live_test_started_toast_{test['id']}_{student_id}"
+                if not st.session_state.get(notification_key):
+                    st.toast(f"{test['title']} has started. You can take it now.", icon="🔔")
+                    st.session_state[notification_key] = True
             if attempt.get("status") == "submitted":
                 if attempt.get("results_published"):
                     _render_student_test_results(test, attempt)
@@ -1064,11 +1094,11 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
             elif attempt.get("status") == "cancelled":
                 st.error(f"Attempt cancelled: {attempt.get('cancel_reason') or 'monitoring detected an interruption'}.")
             elif attempt.get("status") == "expired":
-                st.warning("This test attempt expired.")
+                st.warning("This test attempt expired. Answers cannot be submitted after the test timer or teacher-set deadline.")
             elif test["availability"] == "upcoming":
                 st.info("This live test is not open yet.")
             elif test["availability"] == "closed":
-                st.warning("The scheduled test window has ended.")
+                st.warning("You missed this test. The submission deadline has passed; starting and submitting are closed.")
             else:
                 attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
                 st.info(
@@ -1108,6 +1138,7 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
                         st.rerun()
 
 
+@st.fragment(run_every="15s")
 def render_student_live_tests(notes: list[dict]) -> None:
     student = st.session_state.get("student_data") or {}
     student_id = student.get("student_id")
