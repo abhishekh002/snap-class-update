@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import io
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, time, timedelta
@@ -11,7 +12,10 @@ import streamlit as st
 import streamlit.components.v1 as components
 from google.genai import errors
 from postgrest.exceptions import APIError
+from storage3.exceptions import StorageApiError
 
+from src.ai.digitizer import generate_study_notes
+from src.ai.document_reader import extract_document_text
 from src.ai.live_test_generator import generate_live_test_questions
 from src.database.live_tests_db import (
     begin_live_test,
@@ -24,6 +28,7 @@ from src.database.live_tests_db import (
     save_ai_evaluations,
     save_live_test_progress,
 )
+from src.database.notes_db import create_note
 from src.ai.gemini_grader import MAX_STUDENT_ANSWER_CHARS, evaluate_theory_answer
 
 
@@ -58,6 +63,117 @@ def _new_draft_question(kind: str) -> dict:
     }
 
 
+def _teacher_source_material(note: dict, note_text: str, teacher: dict) -> str:
+    """Upload and extract teacher-provided source material for tests or course notes."""
+    note_id = str(note["id"])
+    upload_key = f"live_test_source_upload_{note_id}"
+    digest_key = f"live_test_source_digest_{note_id}"
+    source_key = f"live_test_source_text_{note_id}"
+    extracted_key = f"live_test_source_editor_{note_id}"
+    notes_key = f"live_test_generated_notes_{note_id}"
+    notes_text_key = f"live_test_generated_notes_editor_{note_id}"
+    notes_title_key = f"live_test_generated_notes_title_{note_id}"
+
+    st.markdown("#### Source material")
+    uploaded_file = st.file_uploader(
+        "Upload material to use for this test or turn into course notes",
+        type=["pdf", "docx", "pptx", "txt", "md", "csv"],
+        key=upload_key,
+        help="PDF, Word, PowerPoint, TXT, Markdown, and CSV files are supported. Scanned PDFs need OCR first.",
+    )
+    source_text = note_text.strip()
+    if uploaded_file is not None:
+        payload = uploaded_file.getvalue()
+        digest = hashlib.sha256(payload).hexdigest()
+        if st.session_state.get(digest_key) != digest:
+            st.session_state[notes_key] = ""
+            st.session_state[notes_text_key] = ""
+            st.session_state[notes_title_key] = Path(uploaded_file.name).stem + " Study Notes"
+            try:
+                extracted = extract_document_text(uploaded_file.name, payload)
+            except Exception as error:
+                st.session_state[digest_key] = digest
+                st.session_state[source_key] = ""
+                st.error(f"Could not read {uploaded_file.name}: {error}")
+            else:
+                st.session_state[digest_key] = digest
+                st.session_state[source_key] = extracted
+                st.session_state[extracted_key] = extracted
+        source_text = st.session_state.get(source_key, "")
+        if source_text:
+            with st.expander(f"Review extracted text · {uploaded_file.name}", expanded=False):
+                source_text = st.text_area(
+                    "Edit the source text used by AI",
+                    key=extracted_key,
+                    height=180,
+                    help="The source is shortened to fit the AI context when generating test questions.",
+                ).strip()
+                st.caption(f"{len(source_text):,} readable characters")
+            st.session_state[source_key] = source_text
+    elif source_text:
+        st.caption(f"Using this course note as the AI source · {len(source_text):,} characters.")
+
+    if notes_key in st.session_state and st.session_state[notes_key] is None:
+        st.session_state[notes_text_key] = ""
+        st.session_state[notes_key] = ""
+
+    with st.expander(
+        "Convert source material into course notes",
+        expanded=bool(st.session_state.get(notes_key)),
+    ):
+        default_note_title = (
+            Path(uploaded_file.name).stem + " Study Notes"
+            if uploaded_file is not None else f"{note.get('title', 'Course')} Study Notes"
+        )
+        notes_title = st.text_input(
+            "Course note title",
+            value=default_note_title,
+            key=notes_title_key,
+        )
+        if st.button(
+            "Generate study notes with AI",
+            key=f"generate_source_notes_{note_id}",
+            disabled=not source_text,
+        ):
+            try:
+                with st.spinner("Turning the source into clear study notes…"):
+                    generated_notes = generate_study_notes(source_text)
+            except (RuntimeError, ValueError, errors.APIError) as error:
+                st.error(f"Could not create study notes: {error}")
+            else:
+                st.session_state[notes_key] = generated_notes
+                st.session_state[notes_text_key] = generated_notes
+
+        if st.session_state.get(notes_key):
+            notes_text = st.text_area(
+                "Review and edit the notes before saving",
+                key=notes_text_key,
+                height=260,
+            )
+            if st.button("Save as course note", type="primary", key=f"save_source_notes_{note_id}"):
+                if not notes_title.strip() or not notes_text.strip():
+                    st.error("Enter a title and note text before saving.")
+                else:
+                    try:
+                        create_note(
+                            subject_id=note["subject_id"],
+                            subject_name=note.get("subject_name", "Course"),
+                            teacher_id=teacher.get("teacher_id") or teacher.get("id"),
+                            teacher_name=teacher.get("name") or teacher.get("teacher_name") or "Teacher",
+                            title=notes_title,
+                            description=notes_text,
+                            uploaded_file=uploaded_file,
+                        )
+                    except (APIError, PermissionError, RuntimeError, StorageApiError, ValueError, OSError) as error:
+                        st.error(f"Could not save the course note: {error}")
+                    else:
+                        st.session_state[notes_key] = None
+                        st.success("Study notes saved to this course. The uploaded source is attached when available.")
+                        st.rerun()
+
+    return source_text
+
+
 def _teacher_live_test_tab(note: dict, note_text: str) -> None:
     teacher = st.session_state.get("teacher_data") or {}
     teacher_id = teacher.get("teacher_id") or teacher.get("id")
@@ -67,9 +183,10 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
 
     st.markdown("#### Schedule a course test")
     st.caption(
-        "Create MCQ and written Theory questions manually, or generate a mixed draft with AI. "
+        "Upload external material or use this course note as the source. Generate an editable test or turn the material into a new course note. "
         "Review and edit every question, answer key, model answer, and mark value before publishing."
     )
+    source_text = _teacher_source_material(note, note_text, teacher)
     now_local = datetime.now(LOCAL_TIMEZONE)
     local_today = now_local.date()
     title = st.text_input("Test title", key=f"live_test_title_{note['id']}")
@@ -125,7 +242,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
             "Generate with AI",
             type="primary",
             key=f"generate_live_test_{note['id']}",
-            disabled=not title.strip() or not topics,
+            disabled=not title.strip() or not topics or not source_text,
             width="stretch",
         )
     manual_col, _ = st.columns([1, 2])
@@ -141,7 +258,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         try:
             with st.spinner("Creating and checking the test questions…"):
                 questions = generate_live_test_questions(
-                    note_text=note_text,
+                    note_text=source_text,
                     topics=topics,
                     question_count=int(question_count),
                     difficulty=difficulty,
@@ -219,11 +336,24 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                     )
                     negative_marks = 0.0
                     if negative_enabled:
+                        negative_marks_key = f"{question_key}_negative_marks"
+                        default_negative_marks = max(
+                            0.5,
+                            min(float(question.get("negative_marks", 0.5)) or 0.5, float(marks)),
+                        )
+                        try:
+                            saved_negative_marks = float(
+                                st.session_state.get(negative_marks_key, default_negative_marks)
+                            )
+                        except (TypeError, ValueError):
+                            saved_negative_marks = default_negative_marks
+                        st.session_state[negative_marks_key] = max(
+                            0.5, min(saved_negative_marks, float(marks))
+                        )
                         negative_marks = st.number_input(
                             "Marks deducted for a wrong answer",
                             min_value=0.5, max_value=float(marks),
-                            value=min(float(question.get("negative_marks", 0.5)), float(marks)),
-                            step=0.5, key=f"{question_key}_negative_marks",
+                            step=0.5, key=negative_marks_key,
                         )
                     explanation = st.text_area(
                         "Teacher explanation", value=question.get("explanation", ""),
@@ -694,7 +824,6 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         result_status = event["state"]
         answers = _collect_answers(test_id, student_key, questions, saved_answers)
         try:
-            save_live_test_progress(test_id, student_id, answers)
             finish_live_test(
                 test_id,
                 student_id,
@@ -735,10 +864,19 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
 
     st.markdown(
         """<style>
+        :root { color-scheme: light !important; background: #fff !important; }
+        html, body, .stApp, [data-testid="stAppViewContainer"],
+        [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
+            color-scheme: light !important;
+            color: #172033 !important;
+            background: #fff !important;
+        }
         .st-key-live_test_fullscreen {
             position: fixed; inset: 0; z-index: 100000; box-sizing: border-box;
             overflow-y: auto; padding: clamp(20px, 4vh, 48px) clamp(16px, 8vw, 120px) 48px;
-            background: #fff;
+            background: #fff !important; color: #172033 !important;
+            color-scheme: light !important;
+            animation: none !important; transition: none !important;
         }
         .st-key-live_test_fullscreen > div { max-width: 1000px; margin: 0 auto; }
         #live-test-question-palette { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 20px; }
@@ -800,10 +938,14 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         if st.button("Submit test", type="primary", key=f"submit_live_test_{test_id}_{student_key}"):
             final_answers = _collect_answers(test_id, student_key, questions, saved_answers)
             try:
-                save_live_test_progress(test_id, student_id, final_answers)
-                finish_live_test(test_id, student_id, final_answers)
+                finished_attempt = finish_live_test(test_id, student_id, final_answers)
             except (APIError, PermissionError, RuntimeError, ValueError) as error:
                 st.error(f"Could not submit the test: {error}")
+                return
+            if finished_attempt.get("status") != "submitted":
+                st.session_state.pop(session_key, None)
+                st.session_state.pop(saved_key, None)
+                st.rerun()
                 return
             theory_questions = [
                 (index, question, final_answers[index])
@@ -822,6 +964,16 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
 
 
 
+def _active_live_test_ids(student_id: int | str) -> set[str]:
+    prefix = "live_test_attempt_"
+    suffix = f"_{student_id}"
+    return {
+        key[len(prefix):-len(suffix)]
+        for key in st.session_state
+        if key.startswith(prefix) and key.endswith(suffix) and len(key) > len(prefix) + len(suffix)
+    }
+
+
 def _student_live_test_tab(note: dict) -> None:
     student = st.session_state.get("student_data") or {}
     student_id = student.get("student_id")
@@ -829,7 +981,10 @@ def _student_live_test_tab(note: dict) -> None:
         st.error("Log in as a student to access course live tests.")
         return
     try:
-        tests = get_student_live_tests(str(note["id"]), note["subject_id"], student_id)
+        tests = get_student_live_tests(
+            str(note["id"]), note["subject_id"], student_id,
+            active_attempt_ids=_active_live_test_ids(student_id),
+        )
     except (APIError, PermissionError, RuntimeError, ValueError) as error:
         st.error(f"Could not load live tests for this course: {error}")
         return
@@ -936,7 +1091,10 @@ def render_student_live_tests(notes: list[dict]) -> None:
     scheduled_notes = []
     for note in notes:
         try:
-            tests = get_student_live_tests(str(note["id"]), note["subject_id"], student_id)
+            tests = get_student_live_tests(
+                str(note["id"]), note["subject_id"], student_id,
+                active_attempt_ids=_active_live_test_ids(student_id),
+            )
         except (APIError, PermissionError, RuntimeError, ValueError) as error:
             st.error(f"Could not load live tests for {note.get('title', 'a course note')}: {error}")
             return

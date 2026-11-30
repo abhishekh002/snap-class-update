@@ -239,7 +239,10 @@ def get_teacher_live_test_attempts(test_id: str) -> list[dict]:
     return attempts
 
 
-def get_student_live_tests(note_id: str, subject_id: int | str, student_id: int | str) -> list[dict]:
+def get_student_live_tests(
+    note_id: str, subject_id: int | str, student_id: int | str,
+    *, active_attempt_ids: set[str] | None = None,
+) -> list[dict]:
     student_id = _student_id(student_id)
     client = get_supabase_admin_client()
     if not _student_enrolled(client, student_id, str(subject_id)):
@@ -270,7 +273,10 @@ def get_student_live_tests(note_id: str, subject_id: int | str, student_id: int 
         end = start + timedelta(minutes=int(test["duration_minutes"]))
         test["ends_at"] = end.isoformat()
         attempt = attempts_by_test.get(test["id"])
-        if attempt and attempt["status"] == "in_progress" and now >= end:
+        if (
+            attempt and attempt["status"] == "in_progress" and now >= end
+            and str(test["id"]) not in (active_attempt_ids or set())
+        ):
             expired = (
                 client.table("course_live_test_attempts")
                 .update({"status": "expired", "submitted_at": now.isoformat()})
