@@ -25,7 +25,7 @@
     <div class="box">
       <video id="preview" autoplay muted playsinline></video>
       <p id="status">Start the monitored test to enable your camera and microphone.</p>
-      <p id="instructions"><strong>Before you start:</strong> Choose <strong>Entire screen</strong>, allow camera and microphone, then click <strong>Continue in full screen</strong>. The questions open after the screen-share, camera, voice, and object checks pass. <strong>During the test:</strong> Stay in camera view and face the screen. Keep phones, books, and remotes away. Small natural movements are okay. Do not open other websites or switch tabs/apps; leaving the test, exiting full screen, or stopping screen share cancels immediately. Sustained looking away, speech, a prohibited object, leaving camera view, or another person can trigger three warnings; another disturbance after the third warning cancels the test.</p>
+      <p id="instructions"><strong>Before you start:</strong> Choose <strong>Entire screen</strong>, allow camera and microphone, then click <strong>Continue in full screen</strong>. The questions open after the screen-share, camera, voice, and object checks pass. <strong>During the test:</strong> Stay in camera view and face the screen. Keep phones, books, and remotes away. Brief natural movement is okay, but sustained body movement or looking away can trigger warnings. Do not open other websites or switch tabs/apps; leaving the test, exiting full screen, or stopping screen share cancels immediately. Sustained looking away, speech, a prohibited object, leaving camera view, or another person can trigger three warnings; another disturbance after the third warning cancels the test.</p>
       <button id="start">Share entire screen &amp; start test</button>
     </div>
     <script type="module">
@@ -481,8 +481,8 @@
               delegate: "CPU"
             },
             runningMode: "VIDEO",
-            scoreThreshold: 0.25,
-            maxResults: 5
+            scoreThreshold: 0.18,
+            maxResults: 8
           });
           if (stopped) { stopMonitoring(); return; }
 
@@ -550,19 +550,19 @@
             const faces = result.faceLandmarks || [];
             const poseResult = poseLandmarker.detectForVideo(video, performance.now());
             const poses = poseResult.landmarks || [];
-            if (Date.now() - lastObjectCheckAt >= 650) {
+            if (Date.now() - lastObjectCheckAt >= 500) {
               lastObjectCheckAt = Date.now();
               const objectResult = objectDetector.detectForVideo(video, performance.now());
               const prohibited = (objectResult.detections || []).find(detection => {
                 const label = detection.categories?.[0]?.categoryName?.toLowerCase() || "";
                 const score = detection.categories?.[0]?.score || 0;
-                const minScore = label === "cell phone" || label === "mobile phone" ? 0.25 : 0.4;
+                const minScore = label === "cell phone" || label === "mobile phone" ? 0.18 : 0.32;
                 return score >= minScore && ["cell phone", "mobile phone", "book", "remote"].includes(label);
               });
               prohibitedObjectHits = prohibited
                 ? prohibitedObjectHits + 1
                 : Math.max(0, prohibitedObjectHits - 0.5);
-              if (prohibitedObjectHits >= 2.5) {
+              if (prohibitedObjectHits >= 2) {
                 const label = prohibited.categories?.[0]?.categoryName || "prohibited item";
                 reportDisturbance(`${label} detected in the camera view`);
                 prohibitedObjectHits = 0;
@@ -590,9 +590,9 @@
                 referenceTorso.y = (referenceTorso.y ?? 0) + torsoY / 20;
                 torsoBaselineSamples++;
               } else if (active && referenceTorso.x !== null) {
-                const shifted = Math.hypot(torsoX - referenceTorso.x, torsoY - referenceTorso.y) > 0.14;
+                const shifted = Math.hypot(torsoX - referenceTorso.x, torsoY - referenceTorso.y) > 0.10;
                 bodyMovementHits = shifted ? bodyMovementHits + 1 : Math.max(0, bodyMovementHits - 2);
-                if (bodyMovementHits >= 16) {
+                if (bodyMovementHits >= 10) {
                   reportDisturbance("Sustained body movement detected");
                   referenceTorso.x = torsoX;
                   referenceTorso.y = torsoY;
@@ -601,9 +601,9 @@
               }
             }
             if (faces.length === 0) {
-              if (active && Date.now() - startTime > 3000) {
+              if (active && Date.now() - startTime > 1500) {
                 missingFaceSince ??= Date.now();
-                if (Date.now() - missingFaceSince > 1500) {
+                if (Date.now() - missingFaceSince > 800) {
                   reportDisturbance("Face not visible in the camera");
                 }
               }
@@ -651,14 +651,14 @@
 
             // Small posture shifts are normal. Only a sustained turn away from
             // the screen or sustained downward look can trigger a warning.
-            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.30
-              || Math.abs(headPitch - reference.pitch) > 0.38
+            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.22
+              || Math.abs(headPitch - reference.pitch) > 0.30
               || (Number.isFinite(gazeX) && Number.isFinite(referenceGaze.x)
-                && Math.abs(gazeX - referenceGaze.x) > 0.24);
+                && Math.abs(gazeX - referenceGaze.x) > 0.17);
             movementHits = lookingAway
               ? movementHits + 1
               : Math.max(0, movementHits - 2);
-            if (movementHits >= 22) {
+            if (movementHits >= 10) {
               reportDisturbance("Sustained head turn or looking away detected");
               // Recalibrate to the new neutral direction so a harmless glance
               // does not keep triggering warnings while the student faces still.

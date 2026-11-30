@@ -913,7 +913,7 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
             "During the test, stay in camera view, face the screen, and do not open other websites "
             "or switch tabs or apps. Switching away, exiting full screen, or stopping sharing cancels immediately. "
             "Sustained looking away, speech, leaving camera view, or another person may trigger three warnings; "
-            "a further disturbance cancels the test. Small natural movements are okay."
+            "a further disturbance cancels the test. Brief natural movement is okay, but sustained body movement can trigger a warning."
         )
         return
 
@@ -1124,8 +1124,8 @@ def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: i
                     "**During the test:** Stay in camera view, face the screen, and do not open other "
                     "websites or switch tabs or apps. Switching away, exiting full screen, or stopping screen sharing cancels "
                     "immediately. Sustained looking away, speech, leaving camera view, or another person "
-                    "can trigger three warnings; a further disturbance cancels the test. Small natural "
-                    "movements are okay."
+                    "can trigger three warnings; a further disturbance cancels the test. Brief natural "
+                    "movement is okay, but sustained body movement can trigger a warning."
                 )
                 acknowledge = st.checkbox(
                     "I have read and understand the live-test instructions.",
