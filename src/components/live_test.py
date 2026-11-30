@@ -819,6 +819,8 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
     test_id = str(test["id"])
     student_key = str(student_id)
     session_key = f"live_test_attempt_{test_id}_{student_key}"
+    finish_key = f"live_test_finish_{test_id}_{student_key}"
+    grade_after_stop_key = f"live_test_grade_after_stop_{test_id}_{student_key}"
     questions = attempt_session["questions"]
     question_keys = [f"live_test_question_{test_id}_{student_key}_{index}" for index in range(len(questions))]
     event = _monitor(
@@ -828,6 +830,7 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
             {"key": f"st-key-{question_keys[index]}", "type": question.get("type", "mcq"), "word_limit": question.get("word_limit")}
             for index, question in enumerate(questions)
         ],
+        finish_test=bool(st.session_state.get(finish_key)),
         default={"state": "waiting", "reason": ""},
     )
     if not isinstance(event, dict):
@@ -836,6 +839,19 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
     saved_key = f"live_test_last_saved_{test_id}_{student_key}"
     saved_answers = attempt_session.get("answers") or []
     st.session_state.setdefault(saved_key, saved_answers)
+    if event.get("state") == "stopped" and st.session_state.get(finish_key):
+        if st.session_state.get(grade_after_stop_key):
+            with st.spinner("Your test is submitted. Gemini is checking written answers…"):
+                try:
+                    _grade_theory_answers(test_id, student_id, questions, attempt_session.get("answers") or [])
+                except (APIError, PermissionError, RuntimeError, ValueError) as error:
+                    st.warning(f"AI grading needs manual review: {error}")
+        st.session_state.pop(session_key, None)
+        st.session_state.pop(saved_key, None)
+        st.session_state.pop(finish_key, None)
+        st.session_state.pop(grade_after_stop_key, None)
+        st.rerun()
+        return
     if event.get("state") in {"cancelled", "expired"}:
         result_status = event["state"]
         answers = _collect_answers(test_id, student_key, questions, saved_answers)
@@ -853,6 +869,8 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
             return
         st.session_state.pop(session_key, None)
         st.session_state.pop(saved_key, None)
+        st.session_state.pop(finish_key, None)
+        st.session_state.pop(grade_after_stop_key, None)
         st.rerun()
         return
 
@@ -963,6 +981,8 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
             if finished_attempt.get("status") != "submitted":
                 st.session_state.pop(session_key, None)
                 st.session_state.pop(saved_key, None)
+                st.session_state.pop(finish_key, None)
+                st.session_state.pop(grade_after_stop_key, None)
                 st.rerun()
                 return
             theory_questions = [
@@ -970,14 +990,12 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
                 for index, question in enumerate(questions)
                 if question.get("type") == "theory" and str(final_answers[index].get("answer") or "").strip()
             ]
-            if theory_questions:
-                with st.spinner("Your test is submitted. Gemini is checking written answers…"):
-                    try:
-                        _grade_theory_answers(test_id, student_id, questions, final_answers)
-                    except (APIError, PermissionError, RuntimeError, ValueError) as error:
-                        st.warning(f"AI grading needs manual review: {error}")
-            st.session_state.pop(session_key, None)
-            st.session_state.pop(saved_key, None)
+            # Keep the exam component mounted for one final render so it can
+            # stop devices, remove the timer pill, and exit fullscreen first.
+            attempt_session["answers"] = final_answers
+            st.session_state[session_key] = attempt_session
+            st.session_state[finish_key] = True
+            st.session_state[grade_after_stop_key] = bool(theory_questions)
             st.rerun()
 
 
