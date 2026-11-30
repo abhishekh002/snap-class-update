@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from html import escape
 from pathlib import Path
 from uuid import uuid4
@@ -39,7 +39,8 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         "AI creates multiple-choice questions from the course note and selected topics. "
         "Review and edit each question and answer key before publishing."
     )
-    local_today = datetime.now(LOCAL_TIMEZONE).date()
+    now_local = datetime.now(LOCAL_TIMEZONE)
+    local_today = now_local.date()
     title = st.text_input("Test title", key=f"live_test_title_{note['id']}")
     topics_text = st.text_area(
         "Topics to include (separate topics with commas or new lines)",
@@ -49,10 +50,16 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
     schedule_col, duration_col, count_col = st.columns(3)
     with schedule_col:
         test_date = st.date_input(
-            "Test date", value=local_today + timedelta(days=1), key=f"live_test_date_{note['id']}"
+            "Test date",
+            value=local_today + timedelta(days=1),
+            min_value=local_today,
+            key=f"live_test_date_{note['id']}",
         )
         test_time = st.time_input(
-            "Start time (India time)", value=time(9, 0), key=f"live_test_time_{note['id']}"
+            "Start time (India time)",
+            value=time(9, 0),
+            format="12h",
+            key=f"live_test_time_{note['id']}",
         )
     with duration_col:
         duration_hours = st.number_input(
@@ -91,9 +98,6 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                 "draft_id": uuid4().hex[:10],
                 "title": title.strip(),
                 "topics": topics,
-                "test_date": test_date.isoformat(),
-                "test_time": test_time.strftime("%H:%M"),
-                "duration_minutes": int(round(float(duration_hours) * 60)),
                 "questions": questions,
             }
 
@@ -138,21 +142,24 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                     "explanation": explanation.strip(),
                 })
 
-        local_start = datetime.combine(
-            date.fromisoformat(draft["test_date"]),
-            time.fromisoformat(draft["test_time"]),
-            tzinfo=LOCAL_TIMEZONE,
-        )
+        local_start = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE)
+        duration_minutes = int(round(float(duration_hours) * 60))
         st.info(
             f"Scheduled for {local_start.strftime('%d %b %Y, %I:%M %p')} India time · "
-            f"Duration: {draft['duration_minutes'] / 60:g} hour(s)."
+            f"Duration: {duration_minutes / 60:g} hour(s)."
         )
         if st.button(
             "Publish live test to this course",
             type="primary",
             key=f"publish_live_test_{note['id']}_{draft_id}",
         ):
-            if any(
+            if local_start <= datetime.now(LOCAL_TIMEZONE):
+                current_time = datetime.now(LOCAL_TIMEZONE).strftime("%d %b %Y, %I:%M %p")
+                st.error(
+                    f"That start time has passed. Choose a future date and time in "
+                    f"India time. Current time: {current_time}."
+                )
+            elif any(
                 not question["question"]
                 or any(not option for option in question["options"])
                 for question in reviewed_questions
@@ -165,7 +172,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
                         title=draft["title"],
                         topics=draft["topics"],
                         scheduled_start=local_start,
-                        duration_minutes=draft["duration_minutes"],
+                        duration_minutes=duration_minutes,
                         questions=reviewed_questions,
                     )
                 except (APIError, PermissionError, RuntimeError, ValueError) as error:
