@@ -22,7 +22,7 @@ def _format_sender(from_email):
         raise ResendEmailError("Set a valid sender address from your verified Resend domain.")
     if display_name:
         return f"{display_name} <{address}>"
-        return f"Nexusclass AI <{address}>"
+    return f"Nexusclass AI <{address}>"
 
 
 def send_password_reset_email(api_key, from_email, to_email, code):
