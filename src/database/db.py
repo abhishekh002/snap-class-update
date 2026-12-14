@@ -74,8 +74,8 @@ def update_teacher_password(identifier, password: str):
             .select("teacher_id, username")
             .execute()
         )
-        if res.data:
-            return True
+        # A failed reset for an ID must never fall through to a numeric username.
+        return bool(res.data)
 
     # If email address
     if isinstance(identifier, str) and "@" in identifier:

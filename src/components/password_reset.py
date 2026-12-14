@@ -13,8 +13,9 @@ from src.database.db import (
     get_teacher_by_email,
     get_teacher_by_id,
     get_teacher_for_password_reset,
+    update_teacher_password,
 )
-from src.components.resend_email import send_password_reset_email
+from src.components.reset_delivery import notify_reset_event, send_reset_code
 
 RESET_TOKEN_LIFETIME_SECONDS = 3600
 
@@ -26,15 +27,6 @@ def _setting(secret_name, environment_name=None):
             value = st.secrets.get(secret_name)
         except Exception:
             value = None
-    if not value and secret_name == "password_reset_secret":
-        base_seed = ""
-        try:
-            base_seed = st.secrets.get("supabase_key", "")
-        except Exception:
-            pass
-        if not base_seed:
-            base_seed = "snapclass_default_secret_key_for_reset_token_fallback_2026"
-        value = hashlib.sha256(f"snapclass-secret-{base_seed}".encode()).hexdigest()
     if not value:
         raise RuntimeError(f"Configure {secret_name} in Streamlit secrets or environment variables.")
     value = str(value)
@@ -190,21 +182,6 @@ def _build_reset_url(token):
     )
 
 
-def _resend_setting(secret_name, environment_name):
-    value = os.environ.get(environment_name)
-    if not value:
-        try:
-            value = st.secrets.get(secret_name)
-        except Exception:
-            value = None
-    if not value or not str(value).strip():
-        raise RuntimeError(
-            f"Configure {environment_name} in the app environment or "
-            f"{secret_name} in Streamlit secrets."
-        )
-    return str(value).strip()
-
-
 def _reset_code_digest(teacher_id, email, code):
     secret = _setting("password_reset_secret", "SNAPCLASS_PASSWORD_RESET_SECRET")
     message = f"{teacher_id}\0{email}\0{code}".encode("utf-8")
@@ -232,23 +209,31 @@ def request_password_reset(email):
     if teacher is None:
         return False, None
 
-    api_key = _resend_setting("resend_api_key", "RESEND_API_KEY")
-    from_email = _resend_setting("resend_from_email", "RESEND_FROM_EMAIL")
     normalized_email = teacher["email"].strip().lower()
     teacher_id = teacher["teacher_id"]
     code = f"{secure_random.randbelow(1_000_000):06d}"
-    send_password_reset_email(api_key, from_email, normalized_email, code)
+    digest = _reset_code_digest(teacher_id, normalized_email, code)
+    send_reset_code(normalized_email, code)
 
     now = time.time()
     st.session_state["password_reset_otp"] = {
         "email": normalized_email,
         "teacher_id": teacher_id,
-        "otp_hash": _reset_code_digest(teacher_id, normalized_email, code),
+        "otp_hash": digest,
         "sent_at": now,
         "expires_at": now + 600,
         "attempts": 0,
-        "code_verified": False,
     }
     st.session_state.pop("password_reset_code", None)
-
+    notify_reset_event(teacher_id)
     return True, "email_sent"
+
+
+def finish_password_reset(teacher, password):
+    """Called after the email code or signed reset link has been verified."""
+    teacher_id = teacher["teacher_id"]
+    if not update_teacher_password(teacher_id, password):
+        return False
+    st.session_state.pop("password_reset_otp", None)
+    notify_reset_event(teacher_id, completed=True)
+    return True

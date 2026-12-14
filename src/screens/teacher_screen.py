@@ -40,9 +40,9 @@ from src.database.db import (
     get_attendance_for_teacher,
     get_teacher_subject,
     teacher_login,
-    update_teacher_password,
 )
 from src.components.password_reset import (
+    finish_password_reset,
     request_password_reset,
     validate_reset_token,
     verify_password_reset_code,
@@ -1241,8 +1241,7 @@ def teacher_password_reset():
             elif password != confirm_password:
                 st.warning("Passwords don't match.")
             else:
-                identifier = teacher.get("teacher_id") or teacher.get("email") or teacher.get("username")
-                if not update_teacher_password(identifier, password):
+                if not finish_password_reset(teacher, password):
                     st.error("Password could not be updated. Please request a new reset link.")
                 else:
                     if "reset_token" in st.query_params:
@@ -1391,29 +1390,20 @@ def _teacher_forgot_password_dialog():
         pending_otp = None
         st.warning("The email address changed. Request a new reset code.")
 
-    if st.button("Send password reset code", key="send_teacher_reset_code"):
+    send_label = "Resend code" if pending_otp else "Send password reset code"
+    if st.button(send_label, key="send_teacher_reset_code"):
         if not reset_email.strip():
             st.warning("Enter the email address used for your teacher account.")
         elif pending_otp and time.time() - pending_otp["sent_at"] < 60:
             st.warning("Please wait one minute before requesting another code.")
         else:
             try:
-                res = request_password_reset(reset_email)
-                if isinstance(res, tuple):
-                    success = res[0]
-                else:
-                    success = res
-            except Exception as error:
-                st.error(f"Could not request password reset: {error}")
+                success, _ = request_password_reset(reset_email)
+            except Exception:
+                st.error("Could not send the reset code. Try again shortly or contact the administrator.")
             else:
-                if success:
-                    st.session_state.pop("password_reset_code", None)
-                    st.info(
-                        "If a teacher account exists for that email, a verification code "
-                        "has been sent to your email address."
-                    )
-                else:
-                    st.warning("No teacher account was found with that email address.")
+                if not success:
+                    st.info("If this email belongs to a teacher account, check its inbox for a reset code.")
 
     pending_otp = st.session_state.get("password_reset_otp")
     if pending_otp and pending_otp.get("code"):
@@ -1421,7 +1411,7 @@ def _teacher_forgot_password_dialog():
         st.session_state.pop("password_reset_code", None)
         pending_otp = None
     if pending_otp:
-        st.success("A password reset code was sent to your email. It expires in 10 minutes.")
+        st.info("Use the latest code from your email. It expires in 10 minutes. You can resend after one minute.")
         st.text_input(
             "6-digit verification code",
             max_chars=6,
@@ -1441,67 +1431,45 @@ def _teacher_forgot_password_dialog():
 
         if st.button("Verify code and reset password", type="primary", key="verify_password_reset"):
             code_input = st.session_state.get("password_reset_code", "").strip()
-            if not pending_otp.get("code_verified") and time.time() >= pending_otp["expires_at"]:
+            if time.time() >= pending_otp["expires_at"]:
                 st.session_state.pop("password_reset_otp", None)
                 st.session_state.pop("password_reset_code", None)
                 st.error("That code has expired. Request a new reset code.")
-            elif not pending_otp.get("code_verified") and pending_otp["attempts"] >= 5:
+            elif pending_otp["attempts"] >= 5:
                 st.session_state.pop("password_reset_otp", None)
                 st.session_state.pop("password_reset_code", None)
                 st.error("Too many incorrect attempts. Request a new reset code.")
-            elif not pending_otp.get("code_verified") and (
-                len(code_input) != 6 or not code_input.isdigit()
-            ):
+            elif len(code_input) != 6 or not code_input.isdigit():
                 st.warning("Enter the 6-digit code from your email.")
             elif len(new_password) < 6:
                 st.warning("Password must be at least 6 characters.")
             elif new_password != confirm_password:
                 st.warning("Passwords don't match.")
             else:
-                valid_code = False
-                if pending_otp.get("code_verified"):
-                    valid_code = True
-                else:
-                    try:
-                        valid_code = verify_password_reset_code(
-                            pending_otp,
-                            code_input,
-                        )
-                    except Exception as error:
-                        valid_code = False
-                        st.error(f"Could not verify reset code: {error}")
-                    else:
-                        if not valid_code:
-                            pending_otp["attempts"] += 1
-                            if pending_otp["attempts"] >= 5:
-                                st.session_state.pop("password_reset_otp", None)
-                                st.session_state.pop("password_reset_code", None)
-                                st.error("Too many incorrect attempts. Request a new reset code.")
-                            else:
-                                st.error("Incorrect verification code.")
-                        else:
-                            pending_otp["code_verified"] = True
-
-                if valid_code:
-                    try:
-                        updated = update_teacher_password(
-                            pending_otp["teacher_id"],
-                            new_password,
-                        )
-                    except Exception as error:
-                        st.error(f"Could not update password: {error}")
-                    else:
-                        if not updated:
-                            st.error("Password could not be updated. Try again or request a new reset code.")
-                        else:
+                try:
+                    if not verify_password_reset_code(pending_otp, code_input):
+                        pending_otp["attempts"] += 1
+                        if pending_otp["attempts"] >= 5:
                             st.session_state.pop("password_reset_otp", None)
                             st.session_state.pop("password_reset_code", None)
-                            st.session_state.pop("password_reset_new_password", None)
-                            st.session_state.pop("password_reset_confirm_password", None)
-                            st.session_state["teacher_password_reset_success"] = (
-                                "Password updated successfully! You can now sign in with your new password."
-                            )
-                            st.rerun()
+                            st.error("Too many incorrect attempts. Request a new reset code.")
+                        else:
+                            st.error("Incorrect verification code.")
+                        return
+                    updated = finish_password_reset(pending_otp, new_password)
+                except Exception:
+                    st.error("Could not update the password. Try again shortly.")
+                    return
+                if not updated:
+                    st.error("Password could not be updated. Request a new reset code.")
+                    return
+                st.session_state.pop("password_reset_code", None)
+                st.session_state.pop("password_reset_new_password", None)
+                st.session_state.pop("password_reset_confirm_password", None)
+                st.session_state["teacher_password_reset_success"] = (
+                    "Password updated successfully! You can now sign in with your new password."
+                )
+                st.rerun()
 
 def teacher_screen_login():
     if "teacher_registration_message" in st.session_state:
