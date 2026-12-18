@@ -28,7 +28,7 @@ from storage3.exceptions import StorageApiError
 
 from src.components.footer import footer_dashboard
 from src.components.dialog_create_subject import create_subject_dialog
-from src.ui.base_layout import style_background_dashboard, style_base_layout
+from src.ui.base_layout import style_base_layout, style_sunset
 
 from src.components.header import LOGO_DATA_URI
 
@@ -44,6 +44,7 @@ from src.database.db import (
 from src.components.password_reset import (
     finish_password_reset,
     request_password_reset,
+    reset_resend_wait,
     validate_reset_token,
     verify_password_reset_code,
 )
@@ -156,14 +157,17 @@ def register_teacher(
 
 
 def teacher_screen():
-    style_background_dashboard()
     style_base_layout()
     if st.session_state.get("teacher_data") is not None:
+        style_sunset("teacher-dashboard")
         teacher_dashboard()
-    elif "teacher_login_type" not in st.session_state or st.session_state.teacher_login_type == "login":
+    elif st.session_state.get("teacher_login_type", "login") == "login":
+        style_sunset("teacher-reset" if st.query_params.get("reset_token") else "teacher-login")
         teacher_screen_login()
     elif st.session_state.teacher_login_type == "register":
+        style_sunset("teacher-register")
         teacher_screen_register()
+
 
 def teacher_dashboard():
     teacher = st.session_state.teacher_data
@@ -1261,6 +1265,10 @@ def teacher_password_reset():
 def _teacher_auth_styles():
     st.markdown("""
         <style>
+            /* Streamlit keeps the previous widget mounted during email delivery. */
+            [data-testid="stDialog"]:has(.st-key-sending_teacher_reset_code) .st-key-send_teacher_reset_code {
+                display:none !important;
+            }
             .st-key-teacher_auth_panel {
                 box-sizing:border-box;
                 width:min(1280px,calc(100% - 2rem));
@@ -1375,43 +1383,95 @@ def _teacher_auth_hero(title, description):
 
 
 
+# Tick locally so typing in the verification fields is uninterrupted. The only
+# event sent to Streamlit asks the dialog to recheck the server deadline.
+_reset_countdown = st.components.v2.component(
+    "teacher_reset_countdown",
+    html='<button type="button" disabled>Resend code in <span role="timer"></span></button>',
+    css="""
+        button {
+            min-height: 2.65rem; padding: .55rem 1.15rem; border-radius: 9px;
+            border: 1px solid #bcc6be; background: #f1f3ef; color: #44574c;
+            font: 600 .94rem "DM Sans", "Segoe UI", sans-serif; cursor: not-allowed;
+        }
+        span { display: inline-block; font-variant-numeric: tabular-nums; }
+    """,
+    js="""
+        export default function({parentElement, data, setTriggerValue}) {
+            const label = parentElement.querySelector('[role="timer"]');
+            const end = performance.now() + data.remainingMs;
+            let timeout;
+            function tick() {
+                const ms = end - performance.now();
+                if (ms <= 0) {
+                    label.textContent = '00:00';
+                    setTriggerValue('elapsed', true);
+                    return;
+                }
+                const seconds = Math.ceil(ms / 1000);
+                label.textContent = seconds === 60 ? '01:00' : '00:' + String(seconds).padStart(2, '0');
+                timeout = setTimeout(tick, ms - (seconds - 1) * 1000);
+            }
+            tick();
+            return () => clearTimeout(timeout);
+        }
+    """,
+)
+
+
 @st.dialog("Forgot password?", width="medium")
 def _teacher_forgot_password_dialog():
+    pending_otp = st.session_state.get("password_reset_otp")
+    if pending_otp and pending_otp.get("code"):
+        st.session_state.pop("password_reset_otp", None)
+        st.session_state.pop("password_reset_code", None)
+        pending_otp = None
+    if pending_otp and "teacher_reset_email" not in st.session_state:
+        st.session_state["teacher_reset_email"] = pending_otp["email"]
     reset_email = st.text_input(
         "Teacher account email",
         placeholder="teacher@example.com",
         key="teacher_reset_email",
     )
     reset_email_normalized = reset_email.strip().lower()
-    pending_otp = st.session_state.get("password_reset_otp")
     if pending_otp and pending_otp["email"] != reset_email_normalized:
         st.session_state.pop("password_reset_otp", None)
         st.session_state.pop("password_reset_code", None)
         pending_otp = None
         st.warning("The email address changed. Request a new reset code.")
 
-    send_label = "Resend code" if pending_otp else "Send password reset code"
-    if st.button(send_label, key="send_teacher_reset_code"):
-        if not reset_email.strip():
+    send_area = st.empty()
+    remaining = reset_resend_wait(reset_email_normalized)
+    # Read the click before rendering the action so delivery, cooldown and
+    # retry all occupy the same place and there is never a second send button.
+    if not remaining and st.session_state.get("send_teacher_reset_code"):
+        if not reset_email_normalized:
             st.warning("Enter the email address used for your teacher account.")
-        elif pending_otp and time.time() - pending_otp["sent_at"] < 60:
-            st.warning("Please wait one minute before requesting another code.")
         else:
+            send_area.button("Sending reset code…", key="sending_teacher_reset_code", disabled=True)
             try:
-                success, _ = request_password_reset(reset_email)
+                success, status = request_password_reset(reset_email_normalized)
             except Exception:
                 st.error("Could not send the reset code. Try again shortly or contact the administrator.")
             else:
-                if not success:
+                remaining = reset_resend_wait(reset_email_normalized)
+                if not success and status != "cooldown":
                     st.info("If this email belongs to a teacher account, check its inbox for a reset code.")
 
+    if remaining:
+        with send_area.container():
+            _reset_countdown(
+                key="teacher_reset_countdown",
+                data={"remainingMs": remaining * 1000},
+                on_elapsed_change=lambda: None,
+            )
+    else:
+        send_label = "Resend code" if pending_otp else "Send password reset code"
+        send_area.button(send_label, key="send_teacher_reset_code")
+
     pending_otp = st.session_state.get("password_reset_otp")
-    if pending_otp and pending_otp.get("code"):
-        st.session_state.pop("password_reset_otp", None)
-        st.session_state.pop("password_reset_code", None)
-        pending_otp = None
     if pending_otp:
-        st.info("Use the latest code from your email. It expires in 10 minutes. You can resend after one minute.")
+        st.info("Enter the latest code from your email. It expires in 10 minutes.")
         st.text_input(
             "6-digit verification code",
             max_chars=6,
@@ -1478,7 +1538,9 @@ def teacher_screen_login():
         st.warning(st.session_state.pop("teacher_registration_warning"))
     if "teacher_password_reset_success" in st.session_state:
         st.success(st.session_state.pop("teacher_password_reset_success"))
-    if teacher_password_reset():
+    if st.query_params.get("reset_token"):
+        with st.container(key="teacher_reset_panel"):
+            teacher_password_reset()
         footer_dashboard()
         return
 

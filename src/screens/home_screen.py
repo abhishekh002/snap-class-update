@@ -3,7 +3,7 @@ import streamlit.components.v1 as components
 from src.components.header import LOGO_DATA_URI
 from src.components.footer import footer_home
 from src.components.dialog_ai_chat import open_ai_learning_dialog
-from src.ui.base_layout import style_base_layout, style_background_home
+from src.ui.base_layout import style_base_layout, style_sunset
 
 @st.dialog("Classroom walkthrough", width="large")
 def _show_home_tutorial():
@@ -33,7 +33,7 @@ def _show_home_tutorial():
 
 def home_screen():
 
-    style_background_home()
+    style_sunset("home")
     style_base_layout()
 
     st.markdown("""
@@ -470,23 +470,24 @@ def home_screen():
 
     st.markdown("""
         <style>
-            /* A quieter, more consistent landing page. */
-            #bg-canvas { display:none !important; }
-            .stApp, [data-testid="stAppViewContainer"] {
-                background:#f5f3ec !important;
-            }
+            /* The copy side stays opaque while the sky shows through the artwork. */
             .home-intro {
                 width:min(1280px,calc(100% - 2rem));
                 margin:.5rem auto 1.5rem;
                 padding:clamp(1.5rem,4vw,3rem);
-                border:1px solid #ded7c8;
+                border:1px solid rgba(255,255,255,.65);
                 border-radius:16px;
-                background:#fffdf8;
+                background:var(--panel);
+                background:linear-gradient(104deg, var(--panel) 12%,
+                    color-mix(in srgb, var(--panel) 92%, transparent) 38%,
+                    color-mix(in srgb, var(--panel) 20%, transparent) 85%);
                 box-shadow:0 7px 22px rgba(49,61,49,.05);
             }
             .home-intro:before { display:none; }
-            .home-intro h1 { color:#26382e !important; letter-spacing:-.04em !important; }
-            .home-intro h1 span { color:#8a7650; }
+            .home-intro h1 { color:var(--ink) !important; letter-spacing:-.04em !important; }
+            .home-intro h1 span { color:inherit; }
+            .home-intro h1 [data-heading-text] > span { color:var(--action); white-space:nowrap; }
+            .home-intro p, .portal-copy > p:not(.portal-kicker) { color:var(--muted) !important; }
             .home-intro .eyebrow {
                 border-color:#e4dccb; background:#f8f5ed; color:#7b6744;
                 border-radius:8px;
@@ -504,11 +505,23 @@ def home_screen():
             .home-portal-heading {
                 width:min(1280px,calc(100% - 2rem));
                 margin:2rem auto .9rem;
+                position:relative;
+                isolation:isolate;
+            }
+            .home-portal-heading::before {
+                content:"";
+                position:absolute;
+                z-index:-1;
+                inset:-.65rem auto -.25rem -1rem;
+                width:min(36rem, calc(100% + 1rem));
+                border-radius:12px;
+                background:linear-gradient(102deg, var(--panel) 0%, var(--panel) 44%, transparent 95%);
+                opacity:clamp(60%, calc(96% - var(--gold) * .36 + var(--dusk)), 94%);
             }
             .home-portal-heading p { margin:0; }
             .home-portal-heading .kicker {
                 margin-bottom:.65rem;
-                color:#8a7650;
+                color:var(--action);
                 font-size:.68rem;
                 font-weight:750;
                 letter-spacing:.12em;
@@ -516,50 +529,46 @@ def home_screen():
             }
             .home-portal-heading h2 {
                 margin:0 0 .55rem !important;
-                color:#26382e !important;
+                color:var(--ink) !important;
                 font-family:'Lora',Georgia,serif !important;
                 font-size:clamp(1.45rem,2.4vw,1.8rem) !important;
                 letter-spacing:-.03em !important;
             }
             .home-portal-heading .supporting {
-                color:#65746a !important;
+                color:var(--ink) !important;
                 font-size:.92rem;
                 line-height:1.55;
             }
             .stApp div[data-testid="stColumn"]:has(.portal-copy) {
                 min-height:0 !important;
                 padding:1.4rem !important;
-                border:1px solid #ded7c8 !important;
+                border:1px solid var(--edge) !important;
                 border-top:3px solid #a58b58 !important;
                 border-radius:12px !important;
-                background:#fffdf8 !important;
+                background:var(--panel) !important;
+                background:color-mix(in srgb, var(--panel) 93%, transparent) !important;
                 box-shadow:0 5px 16px rgba(49,61,49,.045) !important;
             }
             .stApp div[data-testid="stColumn"]:has(.portal-copy):hover {
                 transform:translateY(-1px);
                 box-shadow:0 8px 20px rgba(49,61,49,.075) !important;
             }
-            .stApp div[data-testid="stColumn"]:has(.portal-student),
-            .stApp div[data-testid="stColumn"]:has(.portal-teacher) {
-                border-color:#ded7c8 !important;
-                background:#fffdf8 !important;
-            }
             .stApp div[data-testid="stColumn"]:has(.portal-student) {
-                border-top-color:#a58b58 !important;
+                border-top-color:#b97453 !important;
             }
             .stApp div[data-testid="stColumn"]:has(.portal-teacher) {
-                border-top-color:#385844 !important;
+                border-top-color:var(--action) !important;
             }
             .stApp div[data-testid="stColumn"]:has(.portal-student) .stButton > button[kind="primary"],
             .stApp div[data-testid="stColumn"]:has(.portal-teacher) .stButton > button[kind="primary"] {
-                border-color:#385844 !important;
-                background:#385844 !important;
+                border-color:var(--action) !important;
+                background:var(--action) !important;
                 color:#fffefa !important;
             }
             .stApp div[data-testid="stColumn"]:has(.portal-student) .stButton > button[kind="primary"]:hover,
             .stApp div[data-testid="stColumn"]:has(.portal-teacher) .stButton > button[kind="primary"]:hover {
                 border-color:#294a36 !important;
-                background:#294a36 !important;
+                background:var(--ink) !important;
             }
             .portal-student .portal-kicker,
             .portal-teacher .portal-kicker {
@@ -572,6 +581,7 @@ def home_screen():
             .portal-card-title { min-width:0; }
             .portal-card-title .portal-kicker { margin:0 0 .35rem; }
             .portal-card-title h2 {
+                color:var(--action) !important;
                 margin:0 !important;
                 font-size:clamp(1.45rem,2.2vw,1.8rem) !important;
                 line-height:1.12 !important;
@@ -582,6 +592,7 @@ def home_screen():
                 line-height:1.55;
             }
             .portal-copy .portal-highlights { margin:.15rem 0 .25rem; }
+            .portal-copy .portal-highlights span { color:var(--muted); }
             .portal-student .portal-kicker {
                 border-color:#e4dccb !important;
                 background:#f8f5ed !important;
@@ -620,14 +631,13 @@ def home_screen():
                 margin:1.1rem auto 1rem;
                 padding:1.35rem 1.5rem;
                 border:0 !important;
-                border-radius:0;
-                background:transparent !important;
-                background-color:#f5f3ec !important;
-                box-shadow:none !important;
+                border-radius:14px;
+                background:var(--studio) !important;
+                box-shadow:inset 0 0 0 1px rgba(255,255,255,.18) !important;
             }
             .st-key-home_learning_hub > div[data-testid="stVerticalBlockBorderWrapper"],
             .st-key-home_learning_hub [data-testid="stVerticalBlock"] {
-                background:#f5f3ec !important;
+                background:transparent !important;
             }
             .st-key-home_learning_hub:after { display:none; }
             .home-hub-mark {
@@ -649,7 +659,10 @@ def home_screen():
                 margin:0 !important; font-size:clamp(1.75rem,2.6vw,2rem);
                 line-height:1.3;
             }
-            .home-hub-copy { max-width:68ch; font-size:1rem; line-height:1.6; }
+            .home-hub-copy { max-width:64ch; font-size:1rem; line-height:1.6; text-wrap:pretty; }
+            .home-hub-copy-block .home-hub-title { color:#fffdf6; }
+            .home-hub-copy-block .home-hub-copy { color:#e0e9e6; }
+            .home-hub-copy-block .home-hub-kicker { color:var(--ink); background:var(--panel); }
             .home-hub-tags { gap:8px; margin-top:.2rem; }
             .home-hub-tags span {
                 padding:4px 8px; border-color:#e1e4da; border-radius:7px;
@@ -662,36 +675,56 @@ def home_screen():
                 font-size:.9rem !important;
             }
             .st-key-home_learning_hub .stButton > button[kind="primary"] {
-                border-color:#385844 !important;
-                background:#385844 !important;
+                border-color:var(--panel) !important;
+                background:var(--panel) !important;
+                color:var(--ink) !important;
             }
             .st-key-home_learning_hub .st-key-home_tutorial_action .stButton > button[kind="secondary"] {
-                border:1px solid #d8d2c5 !important;
-                background:#f8f6f0 !important;
-                color:#385844 !important;
+                border:1px solid var(--panel) !important;
+                background:transparent !important;
+                color:#fffdf7 !important;
             }
+            .st-key-home_learning_hub .stButton > button[kind="primary"]:hover,
             .st-key-home_learning_hub .st-key-home_tutorial_action .stButton > button[kind="secondary"]:hover {
-                border-color:#829a79 !important;
-                background:#eef2e9 !important;
-                color:#294a36 !important;
+                border-color:white !important;
+                background:white !important;
+                color:var(--ink) !important;
             }
+            .st-key-home_portal_grid .stButton > button:focus-visible { outline-color:var(--ink) !important; }
+            .st-key-home_learning_hub .stButton > button:focus-visible { outline-color:#ffdf9d !important; }
             .st-key-home_learning_hub .stButton > button {
                 min-height:2.8rem !important;
                 padding-inline:.7rem !important;
                 white-space:nowrap;
             }
-            .st-key-home_learning_hub > div[data-testid="stVerticalBlock"] > div[data-testid="stHorizontalBlock"] {
+            .st-key-home_learning_hub [data-testid="stHorizontalBlock"] {
                 align-items:center;
-                gap:clamp(1rem,2vw,2rem);
+                gap:clamp(1rem,2vw,2rem) !important;
+            }
+            @media (min-width:901px) {
+                .st-key-home_learning_hub [data-testid="stColumn"]:has(.home-hub-copy-block) {
+                    flex:1 1 0 !important;
+                }
+                .st-key-home_learning_hub [data-testid="stColumn"]:has(.stButton) {
+                    flex:0 0 10rem !important;
+                }
             }
             @media (max-width:900px) {
-                .st-key-home_learning_hub > div[data-testid="stVerticalBlock"] > div[data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+                .st-key-home_learning_hub [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
                 .st-key-home_learning_hub [data-testid="stColumn"] { min-width:100% !important; }
             }
             @media (max-width:640px) {
-                .home-intro { width:calc(100% - 1.25rem); padding:1.25rem; }
+                .home-intro {
+                    width:calc(100% - 1.25rem); padding:1.25rem;
+                    background:linear-gradient(105deg, var(--panel) 8%,
+                        color-mix(in srgb, var(--panel) 85%, transparent) 66%,
+                        color-mix(in srgb, var(--panel) 48%, transparent));
+                }
                 .st-key-home_portal_grid, .st-key-home_learning_hub { width:calc(100% - 1.25rem); }
                 .home-portal-heading { width:calc(100% - 1.25rem); }
+                .home-portal-heading::before {
+                    inset-inline:-.5rem; background:var(--panel); opacity:.92;
+                }
                 .st-key-home_learning_hub { padding:1.1rem; }
                 .home-hub-lockup { align-items:flex-start; gap:.8rem; }
             }

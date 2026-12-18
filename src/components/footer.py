@@ -32,9 +32,11 @@ def _get_logo_url(is_dark: bool = True) -> str:
 def _render_creator_footer():
     st.divider()
     st.markdown(
-        "<div style='width:100%;padding:14px 0 8px;background:transparent;"
-        "text-align:center;color:#315b54;font-size:.78rem;font-weight:800;"
-        "letter-spacing:.18em;text-transform:uppercase;'>Nexusclass AI</div>",
+        "<div style='width:100%;padding:14px 0 8px;"
+        "text-align:center;color:var(--footer-ink,#315b54);font-size:.78rem;font-weight:800;"
+        "letter-spacing:.18em;text-transform:uppercase;'>"
+        "<span style='padding:.4rem .9rem;border-radius:1rem;"
+        "background:var(--footer-shade,transparent)'>Nexusclass AI</span></div>",
         unsafe_allow_html=True,
     )
 

@@ -33,7 +33,7 @@ from src.pipelines.face_pipeline import (
     train_classifier,
 )
 from src.pipelines.voice_pipeline import get_voice_embedding
-from src.ui.base_layout import style_background_dashboard, style_base_layout
+from src.ui.base_layout import style_base_layout, style_sunset
 
 from src.components.dialog_enroll import enroll_dialog
 from src.components.subject_card import Subject_card
@@ -45,7 +45,6 @@ def student_dashboard():
         st.session_state["user_role"] = None
         st.rerun()
         return
-    student_id = student_data["student_id"]
 
     student_name = escape(str(student_data.get("name") or "Student"))
     student_registration = escape(
@@ -105,17 +104,17 @@ def student_dashboard():
                     st.session_state.pop("student_data", None)
                     st.rerun()
         st.markdown(f"""
-            <div style="color:#8a7650; font-size:.68rem; font-weight:700;
+            <div style="color:var(--action); font-size:.68rem; font-weight:700;
                 letter-spacing:.15em;">YOUR LEARNING JOURNEY</div>
-            <div style="margin:8px 0 5px; color:#26382e; font-family:'Lora',Georgia,serif; font-size:1.9rem;
+            <div style="margin:8px 0 5px; color:var(--ink); font-family:'Lora',Georgia,serif; font-size:1.9rem;
                 font-weight:700; line-height:1.2;">{student_name}</div>
             <div style="display:inline-block;margin:4px 0 10px;padding:5px 10px;
                 border:1px solid #e4dccb;border-radius:7px;
                 background:#f8f5ed;color:#7b6744;font-size:.78rem;">
                 Registration No. {student_registration}</div>
-            <div style="margin:0 0 7px; color:#385844; font-family:'Lora',Georgia,serif; font-size:1.05rem;
+            <div style="margin:0 0 7px; color:var(--action); font-family:'Lora',Georgia,serif; font-size:1.05rem;
                 font-weight:600; line-height:1.3;">A space to learn and grow</div>
-            <p style="margin:0; color:#65746a; font-size:.96rem; line-height:1.55;">
+            <p style="margin:0; color:var(--muted); font-size:.96rem; line-height:1.55;">
                 Pick up where you left off and keep moving forward.</p>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
               <span style="padding:6px 10px; border:1px solid #e4dccb; border-radius:7px; background:#faf8f2;
@@ -136,6 +135,13 @@ def student_dashboard():
                 width="stretch",
             ):
                 open_ai_learning_dialog(audience="student")
+    with st.container(key="student_dashboard_content"):
+        _student_dashboard_sections(student_data)
+    footer_dashboard()
+
+
+def _student_dashboard_sections(student_data):
+    student_id = student_data["student_id"]
     try:
         student_notes = get_notes_for_student(student_id)
     except (APIError, PermissionError, RuntimeError) as error:
@@ -583,15 +589,16 @@ def student_dashboard():
                                     audience="student",
                                 )
 
-    footer_dashboard()
+
 def student_screen():
-    style_background_dashboard()
     style_base_layout()
 
     if st.session_state.get("student_data") is not None:
+        style_sunset("student-dashboard")
         student_dashboard()
         return
 
+    style_sunset("student-login")
     st.markdown("""
         <style>
             .st-key-student_auth_panel {

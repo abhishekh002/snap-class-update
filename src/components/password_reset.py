@@ -5,6 +5,7 @@ import json
 import os
 import secrets as secure_random
 import time
+from threading import Lock
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import streamlit as st
@@ -18,6 +19,19 @@ from src.database.db import (
 from src.components.reset_delivery import notify_reset_event, send_reset_code
 
 RESET_TOKEN_LIFETIME_SECONDS = 3600
+RESET_RESEND_SECONDS = 60
+
+# Shared by sessions in this app process. A pending send reserves only its
+# recipient, so two tabs can't send simultaneously or delay other accounts.
+_reset_lock = Lock()
+_reset_deadlines: dict[str, float] = {}
+
+
+def reset_resend_wait(email):
+    """Seconds left before this address can receive another code."""
+    with _reset_lock:
+        deadline = _reset_deadlines.get(email.strip().lower(), 0)
+        return min(RESET_RESEND_SECONDS, max(0, deadline - time.monotonic()))
 
 
 def _setting(secret_name, environment_name=None):
@@ -205,15 +219,33 @@ def verify_password_reset_code(reset_state, code):
 
 
 def request_password_reset(email):
-    teacher = get_teacher_by_email(email.strip().lower())
+    email = email.strip().lower()
+    teacher = get_teacher_by_email(email)
     if teacher is None:
         return False, None
 
     normalized_email = teacher["email"].strip().lower()
     teacher_id = teacher["teacher_id"]
-    code = f"{secure_random.randbelow(1_000_000):06d}"
-    digest = _reset_code_digest(teacher_id, normalized_email, code)
-    send_reset_code(normalized_email, code)
+    with _reset_lock:
+        now = time.monotonic()
+        for address in [key for key, end in _reset_deadlines.items() if end <= now]:
+            del _reset_deadlines[address]
+        if normalized_email in _reset_deadlines:
+            return False, "cooldown"
+        _reset_deadlines[normalized_email] = float("inf")
+
+    sent = False
+    try:
+        code = f"{secure_random.randbelow(1_000_000):06d}"
+        digest = _reset_code_digest(teacher_id, normalized_email, code)
+        send_reset_code(normalized_email, code)
+        sent = True
+    finally:
+        with _reset_lock:
+            if sent:
+                _reset_deadlines[normalized_email] = time.monotonic() + RESET_RESEND_SECONDS
+            else:
+                del _reset_deadlines[normalized_email]
 
     now = time.time()
     st.session_state["password_reset_otp"] = {
@@ -224,7 +256,8 @@ def request_password_reset(email):
         "expires_at": now + 600,
         "attempts": 0,
     }
-    st.session_state.pop("password_reset_code", None)
+    # Explicitly clear the widget too, including the value from the prior send.
+    st.session_state["password_reset_code"] = ""
     notify_reset_event(teacher_id)
     return True, "email_sent"
 

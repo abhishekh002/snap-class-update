@@ -28,6 +28,7 @@ class PasswordResetTests(TestCase):
             "TELEGRAM_BOT_CHAT_ID": "1234",
         }
         self.state = {}
+        self.enterContext(patch.object(self.reset, "_reset_deadlines", {}))
         env = {name: "" for name in self.settings}
         env.update(SNAPCLASS_PASSWORD_RESET_SECRET="", RESEND_API_KEY="", RESEND_FROM_EMAIL="")
         self.enterContext(patch.dict(os.environ, env))
@@ -92,6 +93,50 @@ class PasswordResetTests(TestCase):
                 self.assertTrue(self.reset.finish_password_reset(pending, "example-password"))
         self.assertNotIn("test-bot-token", str(captured.output))
         self.assertNotIn("password_reset_otp", self.state)
+
+    def test_each_successful_send_starts_a_new_full_minute(self):
+        email = "teacher@example.test"
+        with patch.object(self.reset.time, "monotonic", return_value=100) as clock:
+            self.assertTrue(self.reset.request_password_reset(email)[0])
+            first = self.state["password_reset_otp"]
+            self.assertEqual(self.reset.reset_resend_wait(email), 60)
+            clock.return_value = 159.95
+            self.assertGreater(self.reset.reset_resend_wait(" Teacher@Example.test "), 0)
+            self.assertEqual(self.reset.request_password_reset(email), (False, "cooldown"))
+            self.assertIs(self.state["password_reset_otp"], first)
+            self.assertEqual(self.client.send_message.call_count, 1)
+            self.assertEqual(self.post.call_count, 1)
+            self.state["password_reset_code"] = "012345"
+            clock.return_value = 160
+            self.assertEqual(self.reset.reset_resend_wait(email), 0)
+            with patch.object(self.reset.secure_random, "randbelow", return_value=987654):
+                self.assertTrue(self.reset.request_password_reset(email)[0])
+            second = self.state["password_reset_otp"]
+            self.assertEqual(self.state["password_reset_code"], "")
+            self.assertFalse(self.reset.verify_password_reset_code(second, "012345"))
+            self.assertTrue(self.reset.verify_password_reset_code(second, "987654"))
+            self.state.clear()  # Reopening the app must not bypass the cooldown.
+            clock.return_value = 161
+            self.assertEqual(self.reset.reset_resend_wait(email), 59)
+            self.assertEqual(self.reset.reset_resend_wait("other@example.test"), 0)
+            self.assertEqual(self.reset.request_password_reset(email), (False, "cooldown"))
+            self.assertEqual(self.client.send_message.call_count, 2)
+
+    def test_failed_delivery_releases_lock_and_minute_starts_after_delivery(self):
+        email = "teacher@example.test"
+        with patch.object(self.reset.time, "monotonic", return_value=100) as clock:
+            self.client.send_message.side_effect = RuntimeError("unavailable")
+            with self.assertRaises(RuntimeError):
+                self.reset.request_password_reset(email)
+            self.assertEqual(self.reset.reset_resend_wait(email), 0)
+
+            def during_send(*args, **kwargs):
+                self.assertEqual(self.reset.request_password_reset(email), (False, "cooldown"))
+                clock.return_value = 107
+
+            self.client.send_message.side_effect = during_send
+            self.assertTrue(self.reset.request_password_reset(email)[0])
+            self.assertEqual(self.reset.reset_resend_wait(email), 60)
 
     def test_resend_configuration_and_expiry(self):
         self.settings.clear()

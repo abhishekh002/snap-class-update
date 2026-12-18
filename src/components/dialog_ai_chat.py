@@ -1,7 +1,6 @@
 import logging
 from html import escape
 import streamlit as st
-import streamlit.components.v1 as components
 from google.genai.errors import APIError
 
 logger = logging.getLogger(__name__)
@@ -9,6 +8,7 @@ from src.ai.agent import ask_snapclass_ai
 from src.ai.document_reader import extract_document_text
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.tts_player import render_tts_player
+from src.ui.base_layout import style_sunset
 
 
 def _request_ai_response(
@@ -90,6 +90,7 @@ def _chat_avatar(message_role: str, audience: str) -> str:
 
 
 def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_name: str = None):
+    style_sunset("ai-studio")
     audience = audience or st.session_state.get("login_type") or st.session_state.get("user_role")
     display_name = display_name or st.session_state.get("smartclass_ai_name")
     welcome_message = _welcome_message(
@@ -190,9 +191,6 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
             }
             .st-key-smartclass_ai_workspace [data-testid="stChatInput"] textarea {
                 border:1px solid var(--sc-line); border-radius:14px; background:#172720; color:var(--sc-text);
-            }
-            .st-key-smartclass_ai_workspace .stButton > button[kind="secondary"] {
-                background:rgba(36,58,51,.62); border:1px solid var(--sc-line); color:#e0e9df; border-radius:11px;
             }
             /* Classic Nexusclass palette shared with the dashboards. */
             :root {
@@ -304,7 +302,7 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
                 color:#26382e !important;
                 caret-color:#385844 !important;
             }
-            .st-key-smartclass_ai_sidebar [data-testid="stTextArea"] textarea::placeholder { color:#8a9187 !important; }
+            .st-key-smartclass_ai_sidebar [data-testid="stTextArea"] textarea::placeholder { color:#58675c !important; }
             .st-key-smartclass_ai_sidebar [data-testid="stTextArea"] textarea:focus,
             .st-key-smartclass_ai_workspace [data-testid="stChatInput"] textarea:focus {
                 border-color:#a58b58 !important;
@@ -327,16 +325,6 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
             }
         </style>
     """, unsafe_allow_html=True)
-    components.html("""
-        <script>
-          const appDoc = window.parent.document;
-          const canvas = appDoc.getElementById('bg-canvas');
-          if (canvas && canvas._animationFrame) window.parent.cancelAnimationFrame(canvas._animationFrame);
-          canvas?.remove();
-          appDoc.getElementById('bg-script')?.remove();
-        </script>
-    """, height=0)
-
     if "snapclass_ai_messages" not in st.session_state:
         st.session_state.snapclass_ai_messages = [{
             "role": "assistant",
