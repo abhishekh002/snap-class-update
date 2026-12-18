@@ -1,7 +1,31 @@
 import io
+import inspect
+import sys
 
 import numpy as np
 import streamlit as st
+
+
+def _create_voice_encoder(VoiceEncoder):
+    encoder_module = sys.modules[VoiceEncoder.__module__]
+    torch_module = encoder_module.torch
+    if "weights_only" not in inspect.signature(torch_module.load).parameters:
+        return VoiceEncoder()
+
+    class _TrustedCheckpointTorch:
+        def __getattr__(self, name):
+            return getattr(torch_module, name)
+
+        def load(self, *args, **kwargs):
+            # Resemblyzer loads its bundled, trusted checkpoint here.
+            kwargs["weights_only"] = False
+            return torch_module.load(*args, **kwargs)
+
+    encoder_module.torch = _TrustedCheckpointTorch()
+    try:
+        return VoiceEncoder()
+    finally:
+        encoder_module.torch = torch_module
 
 
 def _load_voice_dependencies():
@@ -19,7 +43,7 @@ def _load_voice_dependencies():
 @st.cache_resource
 def load_voice_encoder():
     _, VoiceEncoder, _ = _load_voice_dependencies()
-    return VoiceEncoder()
+    return _create_voice_encoder(VoiceEncoder)
 
 
 def get_voice_embedding(audio_bytes):
