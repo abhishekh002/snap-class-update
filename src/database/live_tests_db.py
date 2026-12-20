@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import streamlit as st
 
 from src.database.config import get_supabase_admin_client
+from src.telegram_alerts import notify_live_test_published
 
 
 MAX_THEORY_ANSWER_CHARS = 12000
@@ -204,6 +205,13 @@ def create_live_test(
     response = client.table("course_live_tests").insert(payload).execute()
     if not response.data:
         raise RuntimeError("The live test was not published.")
+    notify_live_test_published(
+        teacher_id=teacher_id,
+        title=payload["title"],
+        scheduled_start=scheduled_start,
+        duration_minutes=duration_minutes,
+        topics=payload["topics"],
+    )
     return response.data[0]
 
 
@@ -573,7 +581,6 @@ def finish_live_test(
         if item["status"] == "graded"
     )
     total_marks = _max_total_marks(questions)
-    has_theory = any(_question_type(question) == "theory" for question in questions)
     payload = {
         "status": final_status,
         "submitted_at": now.isoformat(),

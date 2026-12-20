@@ -32,12 +32,13 @@ from src.database.live_tests_db import (
 )
 from src.database.notes_db import create_note
 from src.ai.gemini_grader import MAX_STUDENT_ANSWER_CHARS, evaluate_theory_answer
+from src.ui import UI_DIR, show_css, show_html
 
 
 LOCAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
 _monitor = components.declare_component(
     "course_live_test_monitor",
-    path=str(Path(__file__).resolve().parent / "live_test_monitor"),
+    path=str(UI_DIR / "live_test_monitor"),
 )
 
 
@@ -929,47 +930,11 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
         except (APIError, PermissionError, RuntimeError, ValueError) as error:
             st.warning(f"Your latest answer could not be auto-saved: {error}")
 
-    st.markdown(
-        """<style>
-        :root { color-scheme: light !important; background: #fff !important; }
-        html, body, .stApp, [data-testid="stAppViewContainer"],
-        [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
-            color-scheme: light !important;
-            color: #172033 !important;
-            background: #fff !important;
-        }
-        .st-key-live_test_fullscreen {
-            position: fixed; inset: 0; z-index: 100000; box-sizing: border-box;
-            overflow-y: auto; padding: clamp(20px, 4vh, 48px) clamp(16px, 8vw, 120px) 48px;
-            background: #fff !important; color: #172033 !important;
-            color-scheme: light !important;
-            animation: none !important; transition: none !important;
-        }
-        .st-key-live_test_fullscreen > div { max-width: 1000px; margin: 0 auto; }
-        .st-key-live_test_fullscreen, .st-key-live_test_fullscreen * {
-            opacity: 1 !important; filter: none !important;
-        }
-        .st-key-live_test_fullscreen p, .st-key-live_test_fullscreen label,
-        .st-key-live_test_fullscreen textarea,
-        .st-key-live_test_fullscreen [data-testid="stMarkdownContainer"] {
-            color: #172033 !important;
-        }
-        .st-key-live_test_fullscreen textarea { background: #fff !important; }
-        #live-test-question-palette { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 20px; }
-        #live-test-question-palette button { border:1px solid #c7d2dc; border-radius:999px; padding:7px 12px; background:#f1f5f9; cursor:pointer; }
-        .live-test-word-counter { margin:4px 0 12px; font-size:12px; color:#52606d; text-align:right; }
-        .live-test-word-counter.over-limit { color:#b42318; font-weight:700; }
-        </style>""",
-        unsafe_allow_html=True,
-    )
+    show_css("live_test/layout.css")
     with st.container(key="live_test_fullscreen"):
         st.markdown(f"#### {escape(attempt_session['title'])}")
         st.caption("Use the question buttons to jump between questions. Mark any question you want to revisit.")
-        palette_buttons = "".join(
-            f"<button type='button' data-question-index='{index}' aria-label='Question {index + 1}, unanswered'>Q{index + 1}</button>"
-            for index in range(len(questions))
-        )
-        st.markdown(f"<nav id='live-test-question-palette' aria-label='Question palette'>{palette_buttons}</nav>", unsafe_allow_html=True)
+        show_html("live_test/question_palette.html", question_count=len(questions))
         for index, question in enumerate(questions):
             kind = question.get("type", "mcq")
             saved = saved_answers[index] if index < len(saved_answers) else {}
@@ -979,10 +944,12 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
                 prompt_col, marks_col = st.columns([0.82, 0.18])
                 prompt_col.markdown(f"**{index + 1}. {question['question']}**")
                 maximum = float(question.get("max_marks", 5) if kind == "theory" else question.get("marks", 1))
-                marks_col.markdown(
-                    f"<div style='text-align:right'><strong>{maximum:g} "
-                    f"{'mark' if maximum == 1 else 'marks'}</strong></div>", unsafe_allow_html=True,
-                )
+                with marks_col:
+                    show_html(
+                        "live_test/marks.html",
+                        maximum=f"{maximum:g}",
+                        unit="mark" if maximum == 1 else "marks",
+                    )
                 if kind == "mcq":
                     selected_index = saved_answer if isinstance(saved_answer, int) else None
                     if isinstance(saved_answer, str) and saved_answer in question.get("options", []):
@@ -1002,10 +969,12 @@ def _student_live_test_attempt(test: dict, student_id: int | str, attempt_sessio
                     limit = question.get("word_limit")
                     initial_count = len(initial_text.split())
                     limit_text = f" / {int(limit)} words" if limit else " words"
-                    st.markdown(
-                        f"<div class='live-test-word-counter' data-question-index='{index}' "
-                        f"data-word-limit='{int(limit or 0)}'>Word count: {initial_count}{limit_text}</div>",
-                        unsafe_allow_html=True,
+                    show_html(
+                        "live_test/word_count.html",
+                        index=index,
+                        word_limit=int(limit or 0),
+                        initial_count=initial_count,
+                        limit_text=limit_text,
                     )
                 st.checkbox(
                     "Mark for review", value=saved_review,
@@ -1069,11 +1038,10 @@ def _student_live_test_tab(note: dict) -> None:
         st.info("There are no live tests scheduled for this course note.")
         return
 
-    _render_student_live_test_cards(note, tests, student_id)
+    _render_student_live_test_cards(tests, student_id)
 
 
-def _render_student_live_test_cards(note: dict, tests: list[dict], student_id: int | str) -> None:
-
+def _render_student_live_test_cards(tests: list[dict], student_id: int | str) -> None:
     for test in tests:
         attempt = test.get("attempt") or {}
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
@@ -1167,27 +1135,21 @@ def _render_student_live_tests_body(notes: list[dict]) -> None:
     if student_id is None:
         st.error("Log in as a student to access course live tests.")
         return
-    scheduled_notes = []
+    scheduled_groups = []
+    active_attempt_ids = _active_live_test_ids(student_id)
     for note in notes:
         try:
             tests = get_student_live_tests(
                 str(note["id"]), note["subject_id"], student_id,
-                active_attempt_ids=_active_live_test_ids(student_id),
+                active_attempt_ids=active_attempt_ids,
             )
         except (APIError, PermissionError, RuntimeError, ValueError) as error:
             st.error(f"Could not load live tests for {note.get('title', 'a course note')}: {error}")
             return
         if tests:
-            scheduled_notes.append((note, tests))
+            label = f"{note.get('subject_name', 'Course')} · {note.get('title', 'Course note')}"
+            scheduled_groups.append((label, tests))
 
-    scheduled_groups = [
-        (
-            f"{note.get('subject_name', 'Course')} · {note.get('title', 'Course note')}",
-            note,
-            tests,
-        )
-        for note, tests in scheduled_notes
-    ]
     try:
         subjects = get_student_live_test_subjects(student_id)
     except (APIError, PermissionError, RuntimeError, ValueError) as error:
@@ -1197,27 +1159,19 @@ def _render_student_live_tests_body(notes: list[dict]) -> None:
         try:
             tests = get_student_live_tests(
                 None, subject["subject_id"], student_id,
-                active_attempt_ids=_active_live_test_ids(student_id),
+                active_attempt_ids=active_attempt_ids,
             )
         except (APIError, PermissionError, RuntimeError, ValueError) as error:
             st.error(f"Could not load standalone tests for {subject['subject_name']}: {error}")
             return
         if tests:
-            standalone_note = {
-                "subject_name": subject["subject_name"],
-                "title": "Tests from external material",
-            }
-            scheduled_groups.append((
-                f"{subject['subject_name']} · Standalone tests",
-                standalone_note,
-                tests,
-            ))
+            scheduled_groups.append((f"{subject['subject_name']} · Standalone tests", tests))
 
     if not scheduled_groups:
         st.info("No live tests have been scheduled for your enrolled courses yet.")
         return
 
-    for group_label, note, tests in scheduled_groups:
+    for group_label, tests in scheduled_groups:
         has_active_attempt = any(
             (test.get("attempt") or {}).get("status") == "in_progress"
             for test in tests
@@ -1226,7 +1180,7 @@ def _render_student_live_tests_body(notes: list[dict]) -> None:
             group_label,
             expanded=len(scheduled_groups) == 1 or has_active_attempt,
         ):
-            _render_student_live_test_cards(note, tests, student_id)
+            _render_student_live_test_cards(tests, student_id)
 
 
 @st.fragment(run_every="15s")

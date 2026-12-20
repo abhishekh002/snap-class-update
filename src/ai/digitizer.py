@@ -1,6 +1,4 @@
 import os
-import io
-import json
 import asyncio
 import logging
 import streamlit as st
@@ -98,41 +96,6 @@ Notes:
 def explain_note_concept(note_text: str) -> str:
     """Explains lecture note concepts simply."""
     return asyncio.run(_explain_note_async(note_text))
-
-async def _generate_quiz_async(note_text: str) -> list:
-    client = _get_client()
-    prompt = f"""Based on the following lecture notes, generate exactly 3 high-quality multiple choice review questions.
-Return ONLY a valid JSON array of objects without markdown formatting or code blocks:
-[
-  {{
-    "question": "Question text here?",
-    "options": ["Option A", "Option B", "Option C", "Option D"],
-    "answer_index": 0,
-    "explanation": "Why this answer is correct."
-  }}
-]
-
-Notes:
-{note_text}"""
-
-    res = await _generate_with_gemini_fallback(client, [prompt])
-    raw = (res.text or "").strip()
-    if "```json" in raw:
-        raw = raw.split("```json", 1)[1].split("```", 1)[0].strip()
-    elif "```" in raw:
-        raw = raw.split("```", 1)[1].split("```", 1)[0].strip()
-    start_idx = raw.find("[")
-    end_idx = raw.rfind("]")
-    if start_idx != -1 and end_idx != -1:
-        raw = raw[start_idx : end_idx + 1]
-    try:
-        return json.loads(raw)
-    except Exception:
-        return []
-
-def generate_note_quiz(note_text: str) -> list:
-    """Generates 3 interactive MCQs based on note text."""
-    return asyncio.run(_generate_quiz_async(note_text))
 
 
 async def _generate_study_notes_async(source_text: str) -> str:

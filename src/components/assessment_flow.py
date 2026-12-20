@@ -1,5 +1,4 @@
 from datetime import date
-from html import escape
 
 import streamlit as st
 from postgrest.exceptions import APIError
@@ -20,53 +19,19 @@ from src.database.assessments_db import (
     release_assessment_results,
     submit_online_assessment,
 )
+from src.ui import show_html
 
 
 ASSESSMENT_FILE_TYPES = sorted(ALLOWED_FILE_TYPES)
 
 
 def _assessment_intro(title: str, description: str, eyebrow: str) -> None:
-    st.markdown(f"""
-        <style>
-            .assessment-intro {{
-                margin: .25rem 0 1rem;
-                padding: 1rem 1.1rem;
-                border: 1px solid #f4c5df;
-                border-left: 5px solid #ed3b9d;
-                border-radius: 16px;
-                background: linear-gradient(125deg, #fff0f8, #fffefa);
-            }}
-            .assessment-intro .eyebrow {{
-                color: #c9257e;
-                font-size: .68rem;
-                font-weight: 700;
-                letter-spacing: .13em;
-                text-transform: uppercase;
-            }}
-            .assessment-intro h3 {{
-                margin: .25rem 0 !important;
-                color: #48243a !important;
-                font-size: 1.25rem !important;
-            }}
-            .assessment-intro p {{ margin: 0; color: #65746a !important; line-height: 1.5; }}
-            [data-testid="stForm"] {{
-                padding: 1rem;
-                border: 1px solid #dce1d6;
-                border-radius: 16px;
-                background: #fffefa;
-            }}
-            [data-testid="stExpander"] {{
-                border-color: #dce1d6;
-                border-radius: 14px;
-                background: #fffefa;
-            }}
-        </style>
-        <section class="assessment-intro">
-          <span class="eyebrow">{escape(eyebrow)}</span>
-          <h3>{escape(title)}</h3>
-          <p>{escape(description)}</p>
-        </section>
-    """, unsafe_allow_html=True)
+    show_html(
+        "learning/assessment_intro.html",
+        eyebrow=eyebrow,
+        title=title,
+        description=description,
+    )
 
 
 def _teacher_assessment_tab(note: dict, teacher: dict) -> None:

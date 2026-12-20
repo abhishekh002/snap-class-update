@@ -39,7 +39,7 @@ class PasswordResetTests(TestCase):
         self.enterContext(patch.object(self.reset.secure_random, "randbelow", return_value=12345))
         self.smtp = self.enterContext(patch.object(delivery.smtplib, "SMTP"))
         self.client = self.smtp.return_value.__enter__.return_value
-        self.post = self.enterContext(patch.object(delivery.requests, "post"))
+        self.post = self.enterContext(patch.object(requests, "post"))
         self.post.return_value = Mock(status_code=200, json=lambda: {"ok": True})
         self.resend = self.enterContext(patch.object(delivery, "send_password_reset_email"))
 

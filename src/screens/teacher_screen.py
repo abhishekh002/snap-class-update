@@ -26,8 +26,9 @@ import streamlit as st
 from supabase import PostgrestAPIError as APIError
 from storage3.exceptions import StorageApiError
 
-from src.components.footer import footer_dashboard
+from src.components.footer import render_footer
 from src.components.dialog_create_subject import create_subject_dialog
+from src.ui import read_asset, render_html, show_css, show_html
 from src.ui.base_layout import style_base_layout, style_sunset
 
 from src.components.header import LOGO_DATA_URI
@@ -63,12 +64,10 @@ from src.components.dialog_voice import voice_attendance_dialog
 from src.pipelines.face_pipeline import predict_attendance
 
 import numpy as np
-
-from src.database.config import supabase
-
 import pandas as pd
 
 from src.database.config import supabase
+
 
 @st.dialog("Delete Subject")
 def confirm_delete_subject(subject_id, subject_name, teacher_id):
@@ -178,83 +177,21 @@ def teacher_dashboard():
         "live_tests": "Live Tests",
         "course_notes": "Course Notes",
     }
+    if st.session_state.get("home_exam_role") == "teacher":
+        st.session_state.pop("home_exam_role")
+        st.session_state.current_teacher_tab = "live_tests"
     current_tab = st.session_state.get("current_teacher_tab")
     if current_tab not in section_titles:
         current_tab = "take_attendance"
         st.session_state.current_teacher_tab = current_tab
 
-    st.markdown("""
-        <style>
-            .st-key-teacher_dashboard_panel {
-                box-sizing:border-box;
-                width:min(1280px,calc(100% - 2rem));
-                margin:1.25rem auto 1rem;
-                padding:1.1rem clamp(1rem,3vw,2rem) 1.5rem;
-                border:1px solid #ded7c8;
-                border-radius:16px;
-                background:#fffdf8;
-                box-shadow:0 8px 24px rgba(49,61,49,.05);
-            }
-            .st-key-teacher_dashboard_topbar { width:100%; }
-            .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { align-items:center; }
-            .st-key-teacher_dashboard_topbar img[alt="Nexusclass AI logo"] {
-                display:block; width:min(400px,100%); height:auto;
-            }
-            .st-key-teacher_dashboard_topbar [data-testid="stColumn"]:has(button) {
-                display:flex; justify-content:flex-end;
-            }
-            .teacher-welcome {
-                box-sizing:border-box;
-                width:100%;
-                margin:1rem auto 0;
-                padding:1rem 0 0;
-                border-top:1px solid rgba(56,88,68,.16);
-                text-align:left;
-            }
-            .teacher-welcome .eyebrow {
-                color: #65746a;
-                font-size: .72rem;
-                font-weight: 700;
-                letter-spacing: .14em;
-                text-transform: uppercase;
-            }
-            .teacher-welcome h1 {
-                margin: .4rem 0 .35rem !important;
-                color: #26382e !important;
-                font-size: clamp(1.8rem, 3.6vw, 2.7rem) !important;
-                line-height: 1.12 !important;
-            }
-            .teacher-welcome p {
-                margin: 0;
-                color: #526457 !important;
-                line-height: 1.55;
-            }
-            .st-key-teacher_dashboard_tabs,
-            .st-key-teacher_dashboard_content {
-                box-sizing:border-box;
-                width:min(1216px,calc(100% - 2rem));
-                margin-inline:auto;
-            }
-            .st-key-teacher_dashboard_tabs .stButton > button {
-                min-height:2.9rem;
-                border-radius:9px !important;
-                font-size:.88rem;
-            }
-            @media (max-width: 640px) {
-                .st-key-teacher_dashboard_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
-                .st-key-teacher_dashboard_topbar img[alt="Nexusclass AI logo"] { width:min(300px,100%); }
-                .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { gap:.5rem; }
-                .teacher-welcome { padding:.8rem 0 0; }
-                .st-key-teacher_dashboard_topbar [data-testid="stColumn"]:has(button) .stButton > button { padding-inline:.5rem !important; }
-            }
-        </style>
-    """, unsafe_allow_html=True)
-    teacher_name = escape(str(teacher.get("name") or "Teacher"))
+    show_css("teacher/dashboard.css")
+    teacher_name = teacher.get("name") or "Teacher"
     with st.container(key="teacher_dashboard_panel"):
         with st.container(key="teacher_dashboard_topbar"):
             logo_col, action_col = st.columns([3, 2], vertical_alignment="center", gap="large")
             with logo_col:
-                st.markdown(f"<img src=\"{LOGO_DATA_URI}\" alt=\"Nexusclass AI logo\" />", unsafe_allow_html=True)
+                show_html("teacher/logo.html", logo_url=LOGO_DATA_URI)
             with action_col:
                 btn_ai_col, btn_log_col = st.columns(2, gap="small")
                 with btn_ai_col:
@@ -266,48 +203,9 @@ def teacher_dashboard():
                         st.session_state["teacher_login_type"] = "login"
                         st.session_state.pop("current_teacher_tab", None)
                         st.rerun()
-        st.markdown(f"""
-            <section class="teacher-welcome">
-              <span class="eyebrow">Teacher workspace</span>
-              <h1>Welcome back, {teacher_name}</h1>
-              <p>Take attendance, manage your classes, and keep learning on track.</p>
-            </section>
-        """, unsafe_allow_html=True)
+        show_html("teacher/welcome.html", teacher_name=teacher_name)
 
-    st.markdown("""
-        <style>
-            .st-key-take_attendance button,
-            .st-key-manage_subjects button,
-            .st-key-attendance_records button,
-            .st-key-live_tests button,
-            .st-key-course_notes button {
-                min-height: 3.15rem;
-                padding: .55rem .65rem !important;
-            }
-            .st-key-take_attendance button p,
-            .st-key-manage_subjects button p,
-            .st-key-attendance_records button p,
-            .st-key-live_tests button p,
-            .st-key-course_notes button p {
-                width: auto !important;
-                max-width: none !important;
-                overflow: visible !important;
-                text-overflow: clip !important;
-                white-space: nowrap !important;
-                font-size: .88rem;
-            }
-            @media (max-width: 760px) {
-                .st-key-take_attendance button p,
-                .st-key-manage_subjects button p,
-                .st-key-attendance_records button p,
-                .st-key-live_tests button p,
-                .st-key-course_notes button p {
-                    white-space: normal !important;
-                    line-height: 1.15;
-                }
-            }
-        </style>
-    """, unsafe_allow_html=True)
+    show_css("teacher/navigation.css")
 
     with st.container(key="teacher_dashboard_tabs"):
         tab1, tab2, tab3, tab4, tab5 = st.columns(5, gap="small")
@@ -348,46 +246,11 @@ def teacher_dashboard():
             teacher_tab_live_tests()
         if st.session_state.current_teacher_tab == "course_notes":
             teacher_tab_course_notes()
-    footer_dashboard()
+    render_footer()
 
 
 def _teacher_section_header(title, description, eyebrow):
-    st.markdown(f"""
-        <style>
-            .teacher-section-intro {{
-                margin: .35rem 0 1.25rem;
-                padding: 1.15rem 1.35rem;
-                border: 1px solid #ded7c8;
-                border-top: 3px solid #a58b58;
-                border-radius: 12px;
-                background: #fffdf8;
-                box-shadow: 0 5px 16px rgba(49,61,49,.045);
-            }}
-            .teacher-section-intro .eyebrow {{
-                color: #8a7650;
-                font-size: .7rem;
-                font-weight: 700;
-                letter-spacing: .13em;
-                text-transform: uppercase;
-            }}
-            .teacher-section-intro h2 {{
-                margin: .3rem 0 .35rem !important;
-                color: #385844 !important;
-                font-size: clamp(1.45rem, 2.8vw, 2rem) !important;
-                line-height: 1.2 !important;
-            }}
-            .teacher-section-intro p {{
-                margin: 0;
-                color: #65746a !important;
-                line-height: 1.55;
-            }}
-        </style>
-        <section class="teacher-section-intro">
-          <span class="eyebrow">{escape(str(eyebrow))}</span>
-          <h2>{escape(str(title))}</h2>
-          <p>{escape(str(description))}</p>
-        </section>
-    """, unsafe_allow_html=True)
+    show_html("teacher/section_header.html", eyebrow=eyebrow, title=title, description=description)
 
 
 @st.dialog("Assessment", width="large")
@@ -466,17 +329,7 @@ def teacher_tab_course_notes():
         "Upload notes and study guides for your classes. Enrolled students can access them here.",
         "Learning resources",
     )
-    st.markdown("""
-        <style>
-            .st-key-btn_upload_note_modal button,
-            .st-key-btn_bb_digitize button,
-            .st-key-btn_teacher_notes_ai button {
-                min-height: 3.35rem;
-                white-space: normal;
-                line-height: 1.25;
-            }
-        </style>
-    """, unsafe_allow_html=True)
+    show_css("teacher/course_notes.css")
 
     col_up, col_bb, col_ai = st.columns([1, 1, 1])
     with col_up:
@@ -1096,38 +949,10 @@ def teacher_tab_attendance_records():
             (records_df["ts_group"] == session_time)
             & (records_df["Subject Code"] == session_code)
         ]
-        st.markdown("""
-            <style>
-                .attendance-detail-heading {
-                    margin: 1.35rem 0 .9rem;
-                    padding: 1.15rem 1.35rem;
-                    border: 1px solid #ded7c8;
-                    border-top: 3px solid #a58b58;
-                    border-radius: 12px;
-                    background: #fffdf8;
-                    box-shadow: 0 5px 16px rgba(49,61,49,.045);
-                }
-                .attendance-detail-heading span {
-                    color: #8a7650;
-                    font-size: .7rem;
-                    font-weight: 700;
-                    letter-spacing: .13em;
-                    text-transform: uppercase;
-                }
-                .attendance-detail-heading h3 {
-                    margin: .3rem 0 0;
-                    color: #26382e;
-                    font-size: 1.25rem;
-                    line-height: 1.35;
-                }
-            </style>
-        """, unsafe_allow_html=True)
-        st.markdown(
-            f'<section class="attendance-detail-heading">'
-            f'<span>Session roster</span>'
-            f'<h3>{escape(selected_session_label.rsplit(" | Session ", 1)[0])}</h3>'
-            f'</section>',
-            unsafe_allow_html=True,
+        show_css("teacher/attendance.css")
+        show_html(
+            "teacher/attendance_heading.html",
+            session_title=selected_session_label.rsplit(" | Session ", 1)[0],
         )
         present_count = int(detail_rows["is_present"].sum())
         total_count = len(detail_rows)
@@ -1263,123 +1088,11 @@ def teacher_password_reset():
 
 
 def _teacher_auth_styles():
-    st.markdown("""
-        <style>
-            /* Streamlit keeps the previous widget mounted during email delivery. */
-            [data-testid="stDialog"]:has(.st-key-sending_teacher_reset_code) .st-key-send_teacher_reset_code {
-                display:none !important;
-            }
-            .st-key-teacher_auth_panel {
-                box-sizing:border-box;
-                width:min(1280px,calc(100% - 2rem));
-                margin:1.25rem auto 1.4rem;
-                padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
-                border:1px solid #ded7c8;
-                border-radius:16px;
-                background:#fffdf8;
-                box-shadow:0 8px 24px rgba(49,61,49,.05);
-            }
-            .st-key-teacher_auth_header {
-                box-sizing:border-box;
-                width:100%;
-                margin:0 auto .25rem;
-            }
-            .st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
-            .st-key-teacher_auth_header img[alt="Nexusclass AI"] { width:min(400px,100%) !important; }
-            .st-key-teacher_auth_header [data-testid="stColumn"]:has(button) {
-                display:flex; justify-content:flex-end;
-            }
-            .st-key-teacher_auth_actions {
-                box-sizing:border-box;
-                width:min(1136px,calc(100% - 2rem));
-                margin:1.2rem auto 0;
-            }
-            .st-key-teacher_auth_actions [data-testid="stHorizontalBlock"] { align-items:stretch; gap:.8rem; }
-            .st-key-teacher_auth_fields {
-                box-sizing:border-box;
-                width:min(760px,calc(100% - 2rem));
-                margin:.8rem auto 0;
-                padding:1.25rem 1.4rem;
-                border:1px solid #ded7c8;
-                border-radius:12px;
-                background:#fffefa;
-                box-shadow:0 5px 16px rgba(49,61,49,.04);
-            }
-            .st-key-teacher_auth_fields [data-testid="stTextInput"] { max-width:none; }
-            .st-key-teacher_auth_fields .st-key-teacher_auth_actions {
-                width:100%; margin:1rem auto 0;
-            }
-            .st-key-teacher_auth_fields .st-key-teacher_auth_actions [data-testid="stColumn"] { min-width:0 !important; }
-            .teacher-auth-hero {
-                box-sizing:border-box;
-                width:100%;
-                margin:0 auto;
-                padding:1rem 0 .5rem;
-                text-align: left;
-            }
-            .teacher-auth-hero .eyebrow {
-                color: #8a7650;
-                font-size: .72rem;
-                font-weight: 700;
-                letter-spacing: .14em;
-                text-transform: uppercase;
-            }
-            .teacher-auth-hero h1 {
-                margin: .4rem 0 .35rem !important;
-                color: #26382e !important;
-                font-size: clamp(1.8rem, 3.5vw, 2.5rem) !important;
-                line-height: 1.12 !important;
-            }
-            .teacher-auth-hero p {
-                margin: 0;
-                color: #526457 !important;
-                line-height: 1.55;
-            }
-            .stApp div[data-testid="stTextInput"] {
-                box-sizing:border-box;
-                width:100%;
-                max-width:1136px;
-                margin-inline: auto;
-            }
-            .stApp [data-testid="stWidgetLabel"] p { color:#26382e !important; }
-            .stApp input {
-                min-height:2.85rem;
-                padding-inline:.9rem !important;
-                border-color:#ded7c8 !important;
-                border-radius:8px !important;
-                background:#fffefa !important;
-            }
-            .stApp div[data-testid="stExpander"] {
-                max-width: 760px;
-                margin-inline: auto;
-                border-color: #dce1d6;
-                border-radius: 14px;
-                background: rgba(255,254,250,.6);
-            }
-            @media (max-width: 640px) {
-                .st-key-teacher_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
-                .st-key-teacher_auth_fields { width:100%; padding:1rem; }
-                .st-key-teacher_auth_header { margin:0 auto; }
-                .st-key-teacher_auth_header img[alt="Nexusclass AI"] { width:min(300px,100%) !important; }
-                .st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
-                .teacher-auth-hero { padding:.8rem 0 .3rem; }
-                .st-key-teacher_auth_fields [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
-                .st-key-teacher_auth_fields [data-testid="stColumn"] { min-width:100% !important; }
-                .st-key-teacher_auth_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap; gap:.55rem; }
-                .st-key-teacher_auth_actions [data-testid="stColumn"] { min-width:100% !important; }
-            }
-        </style>
-    """, unsafe_allow_html=True)
+    show_css("teacher/auth.css")
 
 
 def _teacher_auth_hero(title, description):
-    st.markdown(f"""
-        <section class="teacher-auth-hero">
-          <span class="eyebrow">Nexusclass AI · Teacher workspace</span>
-          <h1>{escape(str(title))}</h1>
-          <p>{escape(str(description))}</p>
-        </section>
-    """, unsafe_allow_html=True)
+    show_html("teacher/auth_heading.html", title=title, description=description)
 
 
 
@@ -1387,35 +1100,9 @@ def _teacher_auth_hero(title, description):
 # event sent to Streamlit asks the dialog to recheck the server deadline.
 _reset_countdown = st.components.v2.component(
     "teacher_reset_countdown",
-    html='<button type="button" disabled>Resend code in <span role="timer"></span></button>',
-    css="""
-        button {
-            min-height: 2.65rem; padding: .55rem 1.15rem; border-radius: 9px;
-            border: 1px solid #bcc6be; background: #f1f3ef; color: #44574c;
-            font: 600 .94rem "DM Sans", "Segoe UI", sans-serif; cursor: not-allowed;
-        }
-        span { display: inline-block; font-variant-numeric: tabular-nums; }
-    """,
-    js="""
-        export default function({parentElement, data, setTriggerValue}) {
-            const label = parentElement.querySelector('[role="timer"]');
-            const end = performance.now() + data.remainingMs;
-            let timeout;
-            function tick() {
-                const ms = end - performance.now();
-                if (ms <= 0) {
-                    label.textContent = '00:00';
-                    setTriggerValue('elapsed', true);
-                    return;
-                }
-                const seconds = Math.ceil(ms / 1000);
-                label.textContent = seconds === 60 ? '01:00' : '00:' + String(seconds).padStart(2, '0');
-                timeout = setTimeout(tick, ms - (seconds - 1) * 1000);
-            }
-            tick();
-            return () => clearTimeout(timeout);
-        }
-    """,
+    html=render_html("teacher/reset_countdown.html"),
+    css=read_asset("teacher/reset_countdown.css"),
+    js=read_asset("teacher/reset_countdown.js"),
 )
 
 
@@ -1541,7 +1228,7 @@ def teacher_screen_login():
     if st.query_params.get("reset_token"):
         with st.container(key="teacher_reset_panel"):
             teacher_password_reset()
-        footer_dashboard()
+        render_footer()
         return
 
     _teacher_auth_styles()
@@ -1549,13 +1236,7 @@ def teacher_screen_login():
         with st.container(key="teacher_auth_header"):
             c1, c2 = st.columns([3, 1], vertical_alignment="center", gap="large")
             with c1:
-                st.markdown(f"""
-                    <div style="display:flex;align-items:center;justify-content:flex-start;
-                        min-height:74px;width:100%;">
-                      <img src="{LOGO_DATA_URI}" alt="Nexusclass AI"
-                        style="display:block;width:min(400px,100%);height:auto;margin:0;" />
-                    </div>
-                """, unsafe_allow_html=True)
+                show_html("teacher/auth_logo.html", logo_url=LOGO_DATA_URI)
             with c2:
                 if st.button("Back to Home", type="secondary", key="loginbackbtn"):
                     st.session_state["login_type"] = None
@@ -1563,10 +1244,16 @@ def teacher_screen_login():
                     st.session_state.pop("current_teacher_tab", None)
                     st.rerun()
 
-        _teacher_auth_hero(
-            "Welcome, teacher",
-            "Sign in to manage attendance, subjects, and classroom learning.",
-        )
+        if st.session_state.get("home_exam_role") == "teacher":
+            _teacher_auth_hero(
+                "Manage exams",
+                "Sign in to schedule tests, grade submissions, and publish results.",
+            )
+        else:
+            _teacher_auth_hero(
+                "Welcome, teacher",
+                "Sign in to manage attendance, subjects, and classroom learning.",
+            )
     with st.container(key="teacher_auth_fields"):
         teacher_email = st.text_input(
             "Enter your email address",
@@ -1597,7 +1284,7 @@ def teacher_screen_login():
                 ):
                     _teacher_forgot_password_dialog()
 
-    footer_dashboard()
+    render_footer()
 
 def teacher_screen_register():
     _teacher_auth_styles()
@@ -1605,13 +1292,7 @@ def teacher_screen_register():
         with st.container(key="teacher_auth_header"):
             c1, c2 = st.columns([3, 1], vertical_alignment="center", gap="large")
             with c1:
-                st.markdown(f"""
-                    <div style="display:flex;align-items:center;justify-content:flex-start;
-                        min-height:74px;width:100%;">
-                      <img src="{LOGO_DATA_URI}" alt="Nexusclass AI"
-                        style="display:block;width:min(400px,100%);height:auto;margin:0;" />
-                    </div>
-                """, unsafe_allow_html=True)
+                show_html("teacher/auth_logo.html", logo_url=LOGO_DATA_URI)
             with c2:
                 if st.button("Back to Home", type="secondary", key="register_back_home"):
                     st.session_state["login_type"] = None
@@ -1664,7 +1345,7 @@ def teacher_screen_register():
                     st.session_state.teacher_login_type = "login"
                     st.rerun()
 
-    footer_dashboard()
+    render_footer()
 
   
 

@@ -5,6 +5,8 @@ from email.utils import parseaddr
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from src.ui import render_html
+
 
 RESEND_SEND_URL = "https://api.resend.com/emails"
 RESEND_TIMEOUT_SECONDS = 10
@@ -35,12 +37,7 @@ def send_password_reset_email(api_key, from_email, to_email, code):
             f"Your Nexusclass AI password reset code is {code}. "
             "It expires in 10 minutes. If you did not request this, ignore this email."
         ),
-        "html": (
-            "<p>Your Nexusclass AI password reset code is:</p>"
-            f"<p style=\"font-size:24px;font-weight:bold;letter-spacing:4px\">{code}</p>"
-            "<p>This code expires in 10 minutes. If you did not request it, "
-            "you can ignore this email.</p>"
-        ),
+        "html": render_html("email/password_reset.html", code=code),
     }
     request = Request(
         RESEND_SEND_URL,

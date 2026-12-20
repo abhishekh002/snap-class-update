@@ -1,0 +1,56 @@
+.st-key-student_auth_panel {
+    box-sizing:border-box;
+    width:min(1280px,calc(100% - 2rem));
+    margin:1.25rem auto 1.4rem;
+    padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
+    border:1px solid #ded7c8;
+    border-radius:16px;
+    background:#fffdf8;
+    box-shadow:0 8px 24px rgba(49,61,49,.05);
+}
+.st-key-student_auth_header { width:100%; margin:0 auto .25rem; }
+.st-key-student_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
+.st-key-student_auth_header img[alt="Nexusclass AI"] { display:block; width:min(400px,100%); height:auto; }
+.st-key-student_auth_header [data-testid="stColumn"]:has(button) { display:flex; justify-content:flex-end; }
+.face-login-hero {
+    box-sizing:border-box;
+    width:100%;
+    margin:0 auto;
+    padding:1rem 0 1.2rem;
+    text-align: left;
+}
+.face-login-hero .eyebrow {
+    color: #8a7650;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+.face-login-hero h1 {
+    margin: .35rem 0 .4rem;
+    color: #26382e;
+    font-size: clamp(1.65rem, 3.5vw, 2.35rem);
+    line-height: 1.15;
+}
+.face-login-hero p {
+    margin: 0;
+    color: #526457;
+    line-height: 1.55;
+}
+.st-key-face-login-camera {
+    box-sizing:border-box;
+    width:min(1216px,100%);
+    margin:0 auto;
+    padding: 1rem 1.25rem .65rem;
+    border: 1px solid #ded7c8;
+    border-radius: 12px;
+    background: #fffefa;
+    box-shadow: 0 5px 16px rgba(49,61,49,.045);
+}
+@media (max-width: 640px) {
+    .st-key-student_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
+    .st-key-student_auth_header img[alt="Nexusclass AI"] { width:min(300px,100%); }
+    .st-key-student_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
+    .face-login-hero { padding:.8rem 0 1rem; }
+    .st-key-face-login-camera { padding: .8rem; }
+}

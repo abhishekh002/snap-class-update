@@ -1,0 +1,6 @@
+button {
+    min-height: 2.65rem; padding: .55rem 1.15rem; border-radius: 9px;
+    border: 1px solid #bcc6be; background: #f1f3ef; color: #44574c;
+    font: 600 .94rem "DM Sans", "Segoe UI", sans-serif; cursor: not-allowed;
+}
+span { display: inline-block; font-variant-numeric: tabular-nums; }

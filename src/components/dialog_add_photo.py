@@ -4,17 +4,12 @@ from uuid import uuid4
 import streamlit as st
 from PIL import Image
 
+from src.ui import show_html
+
 
 def _angle_photo_uploader(number, title, description, key):
     with st.container(border=True):
-        st.markdown(f"""
-            <div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.25rem">
-              <span style="display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;
-                           background:#e2eadc;color:#385844;font-weight:700">{number}</span>
-              <strong style="color:#385844;font-size:1.05rem">{title}</strong>
-            </div>
-            <div style="margin:0 0 .55rem 2.7rem;color:#65746a;font-size:.9rem">{description}</div>
-        """, unsafe_allow_html=True)
+        show_html("dialogs/photo_angle.html", number=number, title=title, description=description)
         photo = st.file_uploader(
             f"Choose {title.lower()} photo",
             type=["jpg", "jpeg", "png"],
@@ -28,28 +23,7 @@ def _angle_photo_uploader(number, title, description, key):
 
 @st.dialog("Capture or upload photos", width="large")
 def add_photos_dialog():
-    st.markdown("""
-        <style>
-            .photo-dialog-intro {
-                margin:.2rem 0 1rem;padding:1.1rem 1.25rem;border:1px solid #dce1d6;
-                border-left:5px solid #829a79;border-radius:16px;
-                background:linear-gradient(125deg,#e6ecdf,#fffefa);
-            }
-            .photo-dialog-intro .eyebrow {
-                color:#829a79;font-size:.7rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
-            }
-            .photo-dialog-intro h3 { margin:.28rem 0 .35rem!important;color:#385844!important;font-size:1.3rem!important; }
-            .photo-dialog-intro p { margin:0;color:#65746a!important;line-height:1.55; }
-            [data-testid="stVerticalBlockBorderWrapper"] {
-                border-color:#dce1d6;border-radius:16px;background:#fffefa;
-            }
-        </style>
-        <section class="photo-dialog-intro">
-          <span class="eyebrow">Smart attendance</span>
-          <h3>Capture or upload classroom photos</h3>
-          <p>Add one clear room photo, or use multiple angles for a large auditorium. Overlapping views are deduplicated during analysis.</p>
-        </section>
-    """, unsafe_allow_html=True)
+    show_html("dialogs/add_photo.html")
 
     if "photo_dialog_batch_id" not in st.session_state:
         st.session_state.photo_dialog_batch_id = uuid4().hex

@@ -1,0 +1,38 @@
+.stApp [data-testid="stMainBlockContainer"] {
+    box-sizing:border-box;
+    max-width:1320px !important;
+}
+.st-key-student_learning_journey {
+    box-sizing: border-box;
+    width: min(1280px,calc(100% - 2rem));
+    margin: 1.25rem auto 1rem;
+    padding: 22px 28px 18px;
+    border: 1px solid #ded7c8;
+    border-radius: 16px;
+    background: #fffdf8;
+    box-shadow: 0 8px 24px rgba(49,61,49,.05);
+}
+.st-key-student_dashboard_header { width:100%; margin-bottom:.5rem; }
+.st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { align-items:center; }
+.st-key-student_dashboard_header img[alt="Nexusclass AI"] {
+    display:block; width:min(400px,100%); height:auto;
+}
+.st-key-student_dashboard_header [data-testid="stColumn"]:has(button) {
+    display:flex; justify-content:flex-end;
+}
+.st-key-student_top_ai_btn button {
+    background: #385844 !important;
+    border-color: #385844 !important;
+    color: #fffefa !important;
+    border-radius:9px !important;
+}
+.st-key-student_dashboard_nav {
+    box-sizing:border-box;
+    width:min(1216px,calc(100% - 2rem));
+    margin-inline:auto;
+}
+@media (max-width:640px) {
+    .st-key-student_learning_journey { margin:.75rem auto 1rem; padding:16px; border-radius:12px; }
+    .st-key-student_dashboard_header img[alt="Nexusclass AI"] { width:min(300px,100%); }
+    .st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
+}

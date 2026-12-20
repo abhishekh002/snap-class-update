@@ -1,0 +1,30 @@
+.st-key-take_attendance button,
+.st-key-manage_subjects button,
+.st-key-attendance_records button,
+.st-key-live_tests button,
+.st-key-course_notes button {
+    min-height: 3.15rem;
+    padding: .55rem .65rem !important;
+}
+.st-key-take_attendance button p,
+.st-key-manage_subjects button p,
+.st-key-attendance_records button p,
+.st-key-live_tests button p,
+.st-key-course_notes button p {
+    width: auto !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
+    font-size: .88rem;
+}
+@media (max-width: 760px) {
+    .st-key-take_attendance button p,
+    .st-key-manage_subjects button p,
+    .st-key-attendance_records button p,
+    .st-key-live_tests button p,
+    .st-key-course_notes button p {
+        white-space: normal !important;
+        line-height: 1.15;
+    }
+}

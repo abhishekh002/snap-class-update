@@ -11,6 +11,7 @@ if project_root_text in sys.path:
     sys.path.remove(project_root_text)
 sys.path.insert(0, project_root_text)
 
+from src.ui import show_css
 from src.screens.home_screen import home_screen
 from src.screens.teacher_screen import teacher_screen
 from src.screens.student_screen import student_screen
@@ -53,22 +54,7 @@ def main():
             case 'teacher':
                 teacher_screen()
                 if st.session_state.get("teacher_data") is None:
-                    st.markdown("""
-                        <style>
-                          .stApp .st-key-teacher_auth_actions {
-                            box-sizing:border-box !important;
-                            width:min(1136px,calc(100% - 2rem)) !important;
-                            max-width:1136px !important;
-                            margin:1.2rem auto 0 !important;
-                          }
-                          .stApp div[data-testid="stTextInput"] {
-                            box-sizing:border-box !important;
-                            width:100% !important;
-                            max-width:1136px !important;
-                            margin-inline:auto !important;
-                          }
-                        </style>
-                    """, unsafe_allow_html=True)
+                    show_css("teacher/auth_layout.css")
 
             case 'student':
                 student_screen()

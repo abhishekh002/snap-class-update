@@ -1,0 +1,62 @@
+.st-key-teacher_dashboard_panel {
+    box-sizing:border-box;
+    width:min(1280px,calc(100% - 2rem));
+    margin:1.25rem auto 1rem;
+    padding:1.1rem clamp(1rem,3vw,2rem) 1.5rem;
+    border:1px solid #ded7c8;
+    border-radius:16px;
+    background:#fffdf8;
+    box-shadow:0 8px 24px rgba(49,61,49,.05);
+}
+.st-key-teacher_dashboard_topbar { width:100%; }
+.st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { align-items:center; }
+.st-key-teacher_dashboard_topbar img[alt="Nexusclass AI logo"] {
+    display:block; width:min(400px,100%); height:auto;
+}
+.st-key-teacher_dashboard_topbar [data-testid="stColumn"]:has(button) {
+    display:flex; justify-content:flex-end;
+}
+.teacher-welcome {
+    box-sizing:border-box;
+    width:100%;
+    margin:1rem auto 0;
+    padding:1rem 0 0;
+    border-top:1px solid rgba(56,88,68,.16);
+    text-align:left;
+}
+.teacher-welcome .eyebrow {
+    color: #65746a;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+.teacher-welcome h1 {
+    margin: .4rem 0 .35rem !important;
+    color: #26382e !important;
+    font-size: clamp(1.8rem, 3.6vw, 2.7rem) !important;
+    line-height: 1.12 !important;
+}
+.teacher-welcome p {
+    margin: 0;
+    color: #526457 !important;
+    line-height: 1.55;
+}
+.st-key-teacher_dashboard_tabs,
+.st-key-teacher_dashboard_content {
+    box-sizing:border-box;
+    width:min(1216px,calc(100% - 2rem));
+    margin-inline:auto;
+}
+.st-key-teacher_dashboard_tabs .stButton > button {
+    min-height:2.9rem;
+    border-radius:9px !important;
+    font-size:.88rem;
+}
+@media (max-width: 640px) {
+    .st-key-teacher_dashboard_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
+    .st-key-teacher_dashboard_topbar img[alt="Nexusclass AI logo"] { width:min(300px,100%); }
+    .st-key-teacher_dashboard_topbar [data-testid="stHorizontalBlock"] { gap:.5rem; }
+    .teacher-welcome { padding:.8rem 0 0; }
+    .st-key-teacher_dashboard_topbar [data-testid="stColumn"]:has(button) .stButton > button { padding-inline:.5rem !important; }
+}

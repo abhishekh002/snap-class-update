@@ -1,0 +1,16 @@
+.st-key-student_registration_panel {
+    box-sizing:border-box;
+    width:min(1000px,calc(100% - 2rem));
+    margin:1rem auto;
+    padding:1.25rem !important;
+    border-color:#ded7c8 !important;
+    border-radius:12px !important;
+    background:#fffdf8;
+    box-shadow:0 8px 24px rgba(49,61,49,.05);
+}
+.st-key-student_voice_enrollment {
+    margin: 1rem 0 .5rem;
+    border-color: #ded7c8 !important;
+    border-radius: 10px !important;
+    background: #f8f5ed;
+}

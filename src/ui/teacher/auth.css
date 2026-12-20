@@ -1,0 +1,103 @@
+/* Streamlit keeps the previous widget mounted during email delivery. */
+[data-testid="stDialog"]:has(.st-key-sending_teacher_reset_code) .st-key-send_teacher_reset_code {
+    display:none !important;
+}
+.st-key-teacher_auth_panel {
+    box-sizing:border-box;
+    width:min(1280px,calc(100% - 2rem));
+    margin:1.25rem auto 1.4rem;
+    padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
+    border:1px solid #ded7c8;
+    border-radius:16px;
+    background:#fffdf8;
+    box-shadow:0 8px 24px rgba(49,61,49,.05);
+}
+.st-key-teacher_auth_header {
+    box-sizing:border-box;
+    width:100%;
+    margin:0 auto .25rem;
+}
+.st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
+.st-key-teacher_auth_header img[alt="Nexusclass AI"] { width:min(400px,100%) !important; }
+.st-key-teacher_auth_header [data-testid="stColumn"]:has(button) {
+    display:flex; justify-content:flex-end;
+}
+.st-key-teacher_auth_actions {
+    box-sizing:border-box;
+    width:min(1136px,calc(100% - 2rem));
+    margin:1.2rem auto 0;
+}
+.st-key-teacher_auth_actions [data-testid="stHorizontalBlock"] { align-items:stretch; gap:.8rem; }
+.st-key-teacher_auth_fields {
+    box-sizing:border-box;
+    width:min(760px,calc(100% - 2rem));
+    margin:.8rem auto 0;
+    padding:1.25rem 1.4rem;
+    border:1px solid #ded7c8;
+    border-radius:12px;
+    background:#fffefa;
+    box-shadow:0 5px 16px rgba(49,61,49,.04);
+}
+.st-key-teacher_auth_fields [data-testid="stTextInput"] { max-width:none; }
+.st-key-teacher_auth_fields .st-key-teacher_auth_actions {
+    width:100%; margin:1rem auto 0;
+}
+.st-key-teacher_auth_fields .st-key-teacher_auth_actions [data-testid="stColumn"] { min-width:0 !important; }
+.teacher-auth-hero {
+    box-sizing:border-box;
+    width:100%;
+    margin:0 auto;
+    padding:1rem 0 .5rem;
+    text-align: left;
+}
+.teacher-auth-hero .eyebrow {
+    color: #8a7650;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+.teacher-auth-hero h1 {
+    margin: .4rem 0 .35rem !important;
+    color: #26382e !important;
+    font-size: clamp(1.8rem, 3.5vw, 2.5rem) !important;
+    line-height: 1.12 !important;
+}
+.teacher-auth-hero p {
+    margin: 0;
+    color: #526457 !important;
+    line-height: 1.55;
+}
+.stApp div[data-testid="stTextInput"] {
+    box-sizing:border-box;
+    width:100%;
+    max-width:1136px;
+    margin-inline: auto;
+}
+.stApp [data-testid="stWidgetLabel"] p { color:#26382e !important; }
+.stApp input {
+    min-height:2.85rem;
+    padding-inline:.9rem !important;
+    border-color:#ded7c8 !important;
+    border-radius:8px !important;
+    background:#fffefa !important;
+}
+.stApp div[data-testid="stExpander"] {
+    max-width: 760px;
+    margin-inline: auto;
+    border-color: #dce1d6;
+    border-radius: 14px;
+    background: rgba(255,254,250,.6);
+}
+@media (max-width: 640px) {
+    .st-key-teacher_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
+    .st-key-teacher_auth_fields { width:100%; padding:1rem; }
+    .st-key-teacher_auth_header { margin:0 auto; }
+    .st-key-teacher_auth_header img[alt="Nexusclass AI"] { width:min(300px,100%) !important; }
+    .st-key-teacher_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
+    .teacher-auth-hero { padding:.8rem 0 .3rem; }
+    .st-key-teacher_auth_fields [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+    .st-key-teacher_auth_fields [data-testid="stColumn"] { min-width:100% !important; }
+    .st-key-teacher_auth_actions [data-testid="stHorizontalBlock"] { flex-wrap:wrap; gap:.55rem; }
+    .st-key-teacher_auth_actions [data-testid="stColumn"] { min-width:100% !important; }
+}

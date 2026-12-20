@@ -1,10 +1,10 @@
-import io
 import streamlit as st
-from PIL import Image
+
 from src.ai.digitizer import digitize_blackboard_image
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.database.notes_db import create_note
 from src.database.db import get_teacher_subject
+from src.ui import show_html
 
 @st.dialog("📷 Blackboard-to-Notes Auto-Digitizer", width="large")
 def blackboard_digitizer_dialog():
@@ -19,15 +19,7 @@ def blackboard_digitizer_dialog():
         st.warning("Please create at least one subject first.")
         return
 
-    st.markdown("""
-        <div style="margin:.25rem 0 1rem;padding:1rem 1.1rem;border:1px solid #dce1d6;
-                    border-left:4px solid #b97453;border-radius:14px;
-                    background:linear-gradient(125deg,#efe3d7,#fffefa);color:#526457;line-height:1.6;">
-          <strong style="color:#385844">From board photo to class notes</strong><br>
-          Upload or capture a board image. Nexusclass AI transcribes equations into LaTeX and code into Markdown,
-          then saves the study guide for your enrolled students.
-        </div>
-    """, unsafe_allow_html=True)
+    show_html("dialogs/blackboard.html")
 
     subj_map = {f"{s['name']} ({s['subject_code']})": s for s in subjects}
     chosen_label = st.selectbox("Assign to Subject *", list(subj_map.keys()))
@@ -36,8 +28,6 @@ def blackboard_digitizer_dialog():
     title = st.text_input("Study Guide Title *", placeholder="e.g. Lecture 4: Tree Traversal & Recursion")
 
     upload_mode = st.radio("Input method:", ["Upload Image File", "Use Device Camera"], horizontal=True)
-    image_file = None
-
     if upload_mode == "Upload Image File":
         image_file = st.file_uploader("Upload Blackboard Photo", type=["png", "jpg", "jpeg", "webp"])
     else:
@@ -56,20 +46,21 @@ def blackboard_digitizer_dialog():
 
         with st.spinner("🧠 Gemini Vision is transcribing handwriting, LaTeX formulas, and diagrams..."):
             try:
-                img_bytes = image_file.getvalue()
-                transcription = digitize_blackboard_image(img_bytes, mime_type="image/jpeg")
+                transcription = sanitize_mermaid_blocks(
+                    digitize_blackboard_image(image_file.getvalue(), mime_type="image/jpeg")
+                )
 
-                note = create_note(
+                create_note(
                     subject_id=chosen_subject.get("subject_id", chosen_subject.get("id")),
                     subject_name=chosen_subject["name"],
                     teacher_id=teacher_id,
                     teacher_name=teacher.get("name", "Teacher"),
                     title=title.strip() + " (AI Blackboard Notes)",
-                    description=sanitize_mermaid_blocks(transcription),
+                    description=transcription,
                     uploaded_file=image_file,
                 )
 
-                st.session_state["last_digitized_preview"] = sanitize_mermaid_blocks(transcription)
+                st.session_state["last_digitized_preview"] = transcription
                 st.toast(f"✅ Digitized study guide '{title}' published to enrolled students!")
                 st.rerun()
             except Exception as e:
@@ -78,6 +69,4 @@ def blackboard_digitizer_dialog():
     if "last_digitized_preview" in st.session_state:
         st.divider()
         st.subheader("📄 Latest Digitized Study Guide Preview")
-        st.markdown(
-            sanitize_mermaid_blocks(st.session_state["last_digitized_preview"])
-        )
+        st.markdown(st.session_state["last_digitized_preview"])

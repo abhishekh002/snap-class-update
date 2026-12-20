@@ -7,6 +7,7 @@ from supabase import PostgrestAPIError as APIError
 from src.database.config import supabase
 from src.database.db import create_attendance
 from src.pipelines.voice_pipeline import process_bulk_audio
+from src.ui import show_html
 
 
 @st.dialog("Voice Attendance", width="large")
@@ -15,32 +16,7 @@ def voice_attendance_dialog(selected_subject_id):
     pending = st.session_state.get(pending_key)
 
     if pending is None:
-        st.markdown("""
-            <style>
-                .voice-attendance-intro {
-                    margin:.2rem 0 1rem;padding:1.1rem 1.25rem;border:1px solid #dce1d6;
-                    border-left:5px solid #829a79;border-radius:16px;
-                    background:linear-gradient(125deg,#e6ecdf,#fffefa);
-                }
-                .voice-attendance-intro .eyebrow {
-                    color:#829a79;font-size:.7rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
-                }
-                .voice-attendance-intro h3 { margin:.28rem 0 .35rem!important;color:#385844!important;font-size:1.3rem!important; }
-                .voice-attendance-intro p { margin:0;color:#65746a!important;line-height:1.55; }
-                .voice-recording-card {
-                    padding:1rem;border:1px solid #dce1d6;border-radius:16px;background:#fffefa;
-                }
-            </style>
-            <section class="voice-attendance-intro">
-              <span class="eyebrow">Hands-free check-in</span>
-              <h3>Record the class roll call</h3>
-              <p>Ask students to say “I am present.” Nexusclass AI compares the recording with enrolled voice profiles.</p>
-            </section>
-            <div class="voice-recording-card">
-              <strong style="color:#385844">Before you record</strong>
-              <p style="margin:.35rem 0 0;color:#65746a;line-height:1.5">Keep the microphone near the class, reduce background noise, and leave a short pause between names.</p>
-            </div>
-        """, unsafe_allow_html=True)
+        show_html("dialogs/voice_recording.html")
         audio_data = st.audio_input("Record classroom audio")
         if audio_data:
             st.success("Recording ready to analyze.")
@@ -127,25 +103,7 @@ def voice_attendance_dialog(selected_subject_id):
             st.rerun()
         return
 
-    st.markdown("""
-        <style>
-            .voice-attendance-intro {
-                margin:.2rem 0 1rem;padding:1.1rem 1.25rem;border:1px solid #dce1d6;
-                border-left:5px solid #829a79;border-radius:16px;
-                background:linear-gradient(125deg,#e6ecdf,#fffefa);
-            }
-            .voice-attendance-intro .eyebrow {
-                color:#829a79;font-size:.7rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
-            }
-            .voice-attendance-intro h3 { margin:.28rem 0 .35rem!important;color:#385844!important;font-size:1.3rem!important; }
-            .voice-attendance-intro p { margin:0;color:#65746a!important;line-height:1.55; }
-        </style>
-        <section class="voice-attendance-intro">
-          <span class="eyebrow">Review before saving</span>
-          <h3>Voice match results</h3>
-          <p>Check the detected attendance below, then confirm to save it to the class record.</p>
-        </section>
-    """, unsafe_allow_html=True)
+    show_html("dialogs/voice_review.html")
     present_count = sum(bool(row["is_present"]) for row in pending["logs"])
     total_count = len(pending["logs"])
     metric_cols = st.columns(2)

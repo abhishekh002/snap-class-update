@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML_PATH = ROOT / "exam-platform" / "index.html"
+HTML_PATH = ROOT / "src" / "ui" / "exam-platform" / "index.html"
 SECRETS_PATH = ROOT / ".streamlit" / "secrets.toml"
 
 
@@ -38,7 +38,7 @@ class ExamHandler(BaseHTTPRequestHandler):
         try:
             html = HTML_PATH.read_text(encoding="utf-8")
             config = json.dumps(load_config()).replace("</", "<\\/")
-            html = html.replace("<!-- EXAM_CONFIG -->", f"<script>window.EXAM_SUPABASE_CONFIG={config};</script>")
+            html = html.replace("/* EXAM_CONFIG */", f"window.EXAM_SUPABASE_CONFIG={config};")
             body = html.encode("utf-8")
         except (OSError, tomllib.TOMLDecodeError) as error:
             self.send_error(500, f"Could not load exam platform configuration: {error}")

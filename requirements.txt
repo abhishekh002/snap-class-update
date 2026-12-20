@@ -1,10 +1,10 @@
 streamlit
+Jinja2>=3.1,<4
 # Utilities
 numpy
 pandas
 
-#Face RECOGNITION
-scikit-learn
+# Face recognition
 dlib-bin
 git+https://github.com/ageitgey/face_recognition_models
 setuptools>=77,<81
@@ -15,7 +15,6 @@ bcrypt
 
 segno
 pillow
-
 
 librosa
 resemblyzer

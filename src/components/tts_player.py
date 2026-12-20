@@ -1,7 +1,8 @@
 import hashlib
-import json
 
 import streamlit.components.v1 as components
+
+from src.ui import render_html
 
 
 MAX_SPEECH_CHUNK_CHARS = 220
@@ -33,82 +34,7 @@ def _split_speech_text(text: str) -> list[str]:
 
 def render_tts_player(text: str, key: str) -> None:
     button_id = "speech_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
-    safe_chunks = (
-        json.dumps(_split_speech_text(text), ensure_ascii=False)
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-        .replace("&", "\\u0026")
-    )
     components.html(
-        f"""
-        <style>
-        body {{ margin: 0; font-family: sans-serif; }}
-        button {{
-            min-height: 40px;
-            padding: 0 16px;
-            border: 0;
-            border-radius: 999px;
-            background: #385844;
-            color: white;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-        }}
-        button:hover {{ background: #294a36; }}
-        button:focus-visible {{ outline: 3px solid rgba(185,116,83,.55); outline-offset: 2px; }}
-        </style>
-        <button id="{button_id}" type="button" aria-pressed="false">▶ Play</button>
-        <span id="{button_id}_status" aria-live="polite"></span>
-        <script>
-        const speechChunks = {safe_chunks};
-        const button = document.getElementById("{button_id}");
-        const status = document.getElementById("{button_id}_status");
-        let isPlaying = false;
-        let chunkIndex = 0;
-        const resetButton = () => {{
-            isPlaying = false;
-            button.setAttribute("aria-pressed", "false");
-            button.textContent = "▶ Play";
-        }};
-        const speakNextChunk = () => {{
-            if (!isPlaying) return;
-            if (chunkIndex >= speechChunks.length) {{
-                resetButton();
-                status.textContent = "Finished.";
-                return;
-            }}
-            const utterance = new SpeechSynthesisUtterance(speechChunks[chunkIndex++]);
-            utterance.rate = 1.0;
-            utterance.onstart = () => {{ status.textContent = "Speaking..."; }};
-            utterance.onend = speakNextChunk;
-            utterance.onerror = (event) => {{
-                resetButton();
-                status.textContent = event.error === "canceled" || event.error === "interrupted"
-                    ? "Stopped."
-                    : "Speech error: " + event.error;
-            }};
-            window.speechSynthesis.speak(utterance);
-        }};
-        button.addEventListener("click", () => {{
-            if (!("speechSynthesis" in window)) {{
-                status.textContent = "Speech is unavailable in this browser.";
-                return;
-            }}
-            if (isPlaying) {{
-                window.speechSynthesis.cancel();
-                resetButton();
-                status.textContent = "Stopped.";
-                return;
-            }}
-            window.speechSynthesis.cancel();
-            chunkIndex = 0;
-            isPlaying = true;
-            button.setAttribute("aria-pressed", "true");
-            button.textContent = "⏹ Stop";
-            status.textContent = "Starting speech...";
-            speakNextChunk();
-        }});
-        </script>
-        """,
+        render_html("shared/tts_player.html", button_id=button_id, chunks=_split_speech_text(text)),
         height=54,
     )

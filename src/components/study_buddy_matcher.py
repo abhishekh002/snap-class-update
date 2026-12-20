@@ -1,10 +1,9 @@
-from html import escape
-
 import streamlit as st
-from src.components.markdown_utils import sanitize_mermaid_blocks
 from supabase import PostgrestAPIError
 
 from src.ai.agent import ask_snapclass_ai
+from src.components.markdown_utils import sanitize_mermaid_blocks
+from src.ui import show_html
 
 
 @st.dialog("Collaborative study challenge", width="large")
@@ -22,53 +21,7 @@ def render_study_buddy_matcher(
     if not enrolled_subjects:
         return
 
-    st.markdown("""
-        <style>
-            .study-buddy-hero {
-                margin: .2rem 0 1rem;
-                padding: 20px 22px;
-                border: 1px solid #d5e1d9;
-                border-left: 5px solid #315b54;
-                border-radius: 17px;
-                background: linear-gradient(120deg,#fffefa,#eaf1eb);
-                box-shadow: 0 8px 22px rgba(32,58,67,.06);
-            }
-            .study-buddy-hero span {
-                color: #bd7654;
-                font-size: .68rem;
-                font-weight: 700;
-                letter-spacing: .14em;
-                text-transform: uppercase;
-            }
-            .study-buddy-hero h2 {
-                margin: 5px 0 5px;
-                color: #26382e;
-                font-size: clamp(1.25rem,2.4vw,1.65rem);
-                line-height: 1.25;
-            }
-            .study-buddy-hero p {
-                margin: 0;
-                color: #65746a;
-                line-height: 1.5;
-            }
-            .study-buddy-peer {
-                display: inline-block;
-                margin: 3px 5px 3px 0;
-                padding: 7px 11px;
-                border: 1px solid #d5e1d9;
-                border-radius: 999px;
-                background: #f2f5ef;
-                color: #385844;
-                font-size: .88rem;
-                font-weight: 600;
-            }
-        </style>
-        <section class="study-buddy-hero">
-          <span>Learn together</span>
-          <h2>AI Study-Buddy Matcher (Peer Learning Network)</h2>
-          <p>Find classmates in your subjects and practice together with an AI-made challenge.</p>
-        </section>
-    """, unsafe_allow_html=True)
+    show_html("learning/study_buddy.html")
 
     subject_names = [subject["name"] for subject in enrolled_subjects]
     chosen_subject = st.selectbox(
@@ -106,11 +59,7 @@ def render_study_buddy_matcher(
 
     st.markdown(f"#### Classmates in {chosen_subject}")
     if peers:
-        peer_pills = "".join(
-            f'<span class="study-buddy-peer">{escape(str(peer_name))}</span>'
-            for peer_name in peers
-        )
-        st.markdown(peer_pills, unsafe_allow_html=True)
+        show_html("learning/peers.html", peers=peers)
     else:
         st.info("There are no other enrolled classmates to show for this subject.")
 

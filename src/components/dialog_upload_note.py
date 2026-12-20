@@ -4,6 +4,7 @@ from storage3.exceptions import StorageApiError
 
 from src.database.notes_db import create_note
 from src.database.db import get_teacher_subject
+from src.ui import show_html
 
 @st.dialog("Upload Course Notes", width="large")
 def upload_note_dialog():
@@ -23,13 +24,7 @@ def upload_note_dialog():
         st.warning("You must create at least one subject before uploading notes.")
         return
 
-    st.markdown("""
-        <div style="margin:.25rem 0 1rem;padding:1rem 1.1rem;border:1px solid #dce1d6;
-                    border-left:4px solid #829a79;border-radius:14px;
-                    background:linear-gradient(125deg,#e6ecdf,#fffefa);color:#526457;line-height:1.55;">
-          Choose a class, give the material a clear title, and add a short summary so students know what it covers.
-        </div>
-    """, unsafe_allow_html=True)
+    show_html("dialogs/upload_note.html")
 
     subject_options = {f"{s['name']} ({s['subject_code']})": s for s in subjects}
     selected_label = st.selectbox("Select Subject", list(subject_options.keys()))
@@ -59,7 +54,7 @@ def upload_note_dialog():
                 return
 
             try:
-                new_note = create_note(
+                create_note(
                     subject_id=selected_subject["subject_id"],
                     subject_name=selected_subject["name"],
                     teacher_id=teacher_id,

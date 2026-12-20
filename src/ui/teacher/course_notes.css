@@ -1,0 +1,7 @@
+.st-key-btn_upload_note_modal button,
+.st-key-btn_bb_digitize button,
+.st-key-btn_teacher_notes_ai button {
+    min-height: 3.35rem;
+    white-space: normal;
+    line-height: 1.25;
+}

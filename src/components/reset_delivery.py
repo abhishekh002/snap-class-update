@@ -7,10 +7,10 @@ import ssl
 from email.message import EmailMessage
 from email.utils import formataddr
 
-import requests
 import streamlit as st
 
 from src.components.resend_email import send_password_reset_email
+from src.telegram_alerts import send_telegram_message
 
 logger = logging.getLogger(__name__)
 
@@ -58,17 +58,5 @@ def notify_reset_event(teacher_id, *, completed=False):
         return
 
     event = "Password changed" if completed else "Password reset code emailed"
-    try:
-        response = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat_id, "text": f"Nexusclass AI • Teacher {teacher_id}\n{event}."},
-            timeout=3,
-            allow_redirects=False,
-        )
-        result = response.json() if response.status_code == 200 else None
-        if isinstance(result, dict) and result.get("ok") is True:
-            return
-    except (requests.RequestException, ValueError):
-        # Telegram exceptions can contain the bot token in the request URL.
-        pass
-    logger.warning("Telegram did not confirm the teacher password reset alert.")
+    if not send_telegram_message(token, chat_id, f"Nexusclass AI • Teacher {teacher_id}\n{event}."):
+        logger.warning("Telegram did not confirm the teacher password reset alert.")

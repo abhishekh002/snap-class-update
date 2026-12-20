@@ -6,7 +6,6 @@ import os
 import secrets as secure_random
 import time
 from threading import Lock
-from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import streamlit as st
 
@@ -18,7 +17,6 @@ from src.database.db import (
 )
 from src.components.reset_delivery import notify_reset_event, send_reset_code
 
-RESET_TOKEN_LIFETIME_SECONDS = 3600
 RESET_RESEND_SECONDS = 60
 
 # Shared by sessions in this app process. A pending send reserves only its
@@ -57,31 +55,8 @@ def _password_version(password_hash, secret):
     ).hexdigest()
 
 
-def _encode_urlsafe(data):
-    return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
-
-
 def _decode_urlsafe(value):
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-
-
-def _create_reset_token(teacher, secret):
-    payload = {
-        "teacher_id": teacher.get("teacher_id"),
-        "username": teacher.get("username", ""),
-        "email": teacher.get("email", ""),
-        "expires": int(time.time()) + RESET_TOKEN_LIFETIME_SECONDS,
-        "password_version": _password_version(teacher["password_hash"], secret),
-    }
-    encoded_payload = _encode_urlsafe(
-        json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    )
-    signature = hmac.new(
-        secret.encode("utf-8"),
-        encoded_payload.encode("ascii"),
-        hashlib.sha256,
-    ).digest()
-    return f"{encoded_payload}.{_encode_urlsafe(signature)}"
 
 
 def validate_reset_token(token):
@@ -130,70 +105,6 @@ def validate_reset_token(token):
     ):
         return None
     return teacher
-
-
-def _detect_base_url():
-    configured = (
-        os.environ.get("SNAPCLASS_PUBLIC_URL")
-        or os.environ.get("AI_ATTENDANCE_PUBLIC_URL")
-        or ""
-    )
-    if not configured:
-        try:
-            configured = st.secrets.get("public_app_url") or ""
-        except Exception:
-            pass
-    if configured:
-        return configured.rstrip("/")
-
-    try:
-        ctx_url = getattr(st.context, "url", None)
-        if ctx_url:
-            parsed = urlsplit(ctx_url)
-            if parsed.scheme and parsed.netloc:
-                return f"{parsed.scheme}://{parsed.netloc}{parsed.path.rstrip('/')}"
-    except Exception:
-        pass
-
-    try:
-        headers = getattr(st.context, "headers", {})
-        if headers:
-            host = headers.get("host")
-            proto = headers.get("x-forwarded-proto", "http")
-            if host:
-                return f"{proto}://{host}"
-    except Exception:
-        pass
-
-    try:
-        from streamlit import config
-        port = config.get_option("server.port") or 8501
-        address = config.get_option("server.address") or "localhost"
-        if address in ("0.0.0.0", "None", ""):
-            address = "localhost"
-        return f"http://{address}:{port}"
-    except Exception:
-        pass
-
-    return "http://localhost:8501"
-
-
-def _build_reset_url(token):
-    base_url = _detect_base_url()
-    parsed_url = urlsplit(base_url)
-    scheme = parsed_url.scheme or "http"
-    netloc = parsed_url.netloc or "localhost:8501"
-    path = parsed_url.path.rstrip("/") or "/"
-
-    return urlunsplit(
-        (
-            scheme,
-            netloc,
-            path,
-            urlencode({"reset_token": token}),
-            "",
-        )
-    )
 
 
 def _reset_code_digest(teacher_id, email, code):

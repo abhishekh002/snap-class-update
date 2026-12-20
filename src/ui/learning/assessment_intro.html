@@ -1,0 +1,39 @@
+<style>
+    .assessment-intro {
+        margin: .25rem 0 1rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid #f4c5df;
+        border-left: 5px solid #ed3b9d;
+        border-radius: 16px;
+        background: linear-gradient(125deg, #fff0f8, #fffefa);
+    }
+    .assessment-intro .eyebrow {
+        color: #c9257e;
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+    }
+    .assessment-intro h3 {
+        margin: .25rem 0 !important;
+        color: #48243a !important;
+        font-size: 1.25rem !important;
+    }
+    .assessment-intro p { margin: 0; color: #65746a !important; line-height: 1.5; }
+    [data-testid="stForm"] {
+        padding: 1rem;
+        border: 1px solid #dce1d6;
+        border-radius: 16px;
+        background: #fffefa;
+    }
+    [data-testid="stExpander"] {
+        border-color: #dce1d6;
+        border-radius: 14px;
+        background: #fffefa;
+    }
+</style>
+<section class="assessment-intro">
+  <span class="eyebrow">{{ eyebrow }}</span>
+  <h3>{{ title }}</h3>
+  <p>{{ description }}</p>
+</section>
