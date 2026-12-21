@@ -1,4 +1,4 @@
-streamlit
+streamlit>=1.55
 Jinja2>=3.1,<4
 # Utilities
 numpy
@@ -17,7 +17,11 @@ segno
 pillow
 
 librosa
-resemblyzer
+# Offline AI Studio speech. Install the voice with scripts/setup_studio_voice.py.
+sherpa-onnx==1.13.8
+# Upstream 0.1.4 with modern Python and webrtcvad-wheels requirements.
+# Rebuild instructions are in scripts/build_resemblyzer_wheel.py.
+./vendor/resemblyzer-0.1.4+snapclass.1-py3-none-any.whl
 
 # Google ADK Agent
 google-adk

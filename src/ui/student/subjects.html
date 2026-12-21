@@ -1,10 +1,6 @@
-<section style="padding:16px 20px; border:1px solid #ded7c8;
-    border-top:3px solid #a58b58; border-radius:12px;
-    background:#fffdf8; box-shadow:0 5px 16px rgba(49,61,49,.045);">
-  <span style="color:#8a7650; font-size:.68rem; font-weight:700;
-    letter-spacing:.14em;">YOUR LEARNING SPACE</span>
-  <div style="margin:5px 0 3px; color:#26382e; font-family:'Lora',Georgia,serif; font-size:1.45rem;
-    font-weight:700; line-height:1.25;">Your enrolled subjects</div>
-  <p style="margin:0; color:#65746a; font-size:.9rem;">
-    Open a class to check your attendance and course details.</p>
-</section>
+<article class="nx-course"><div class="nx-class-heading"><h3>{{ subject.name }}</h3><span>{{ subject.subject_code }}{% if subject.get("section") %} · {{ subject.section }}{% endif %}</span></div>
+{% include "student/metrics.html" %}
+{% if below_minimum %}<div class="nx-caution">Attendance below 75% minimum</div>{% endif %}
+<details class="nx-history"><summary>Attendance history</summary>
+{% for log in history %}<div><span>{{ 'Present' if log.is_present else 'Absent' }}</span><time>{{ (log.get('logged_at') or '')[:10] }}</time></div>{% else %}<div>No classes recorded yet.</div>{% endfor %}
+</details></article>

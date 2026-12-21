@@ -1,56 +1,28 @@
-.st-key-student_auth_panel {
-    box-sizing:border-box;
-    width:min(1280px,calc(100% - 2rem));
-    margin:1.25rem auto 1.4rem;
-    padding:1rem clamp(1rem,3vw,2rem) 1.6rem;
-    border:1px solid #ded7c8;
-    border-radius:16px;
-    background:#fffdf8;
-    box-shadow:0 8px 24px rgba(49,61,49,.05);
+.stApp [data-testid="stMainBlockContainer"]:has(.st-key-student_auth_panel) {max-width:1040px;padding:24px}
+.stApp .st-key-student_auth_panel {gap:26px}
+.stApp .nx-face-heading {text-align:center;margin:6px 0 12px}
+.stApp .nx-face-heading h1 {font-size:clamp(28px,3vw,36px)}
+.stApp .nx-face-heading p {font-size:16px}
+.stApp .st-key-face-login-camera {max-width:900px;margin:auto;padding:20px;background:var(--nx-card);border:1px solid var(--nx-line);border-radius:24px;box-shadow:var(--nx-shadow);gap:14px}
+.st-key-face-login-camera [data-testid="stCameraInput"] {position:relative;width:100%;max-width:none}
+.stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p),
+.stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video) {
+ position:relative;height:auto;aspect-ratio:4/3;max-height:min(62svh,640px);width:100%;background:var(--nx-bg)
 }
-.st-key-student_auth_header { width:100%; margin:0 auto .25rem; }
-.st-key-student_auth_header [data-testid="stHorizontalBlock"] { align-items:center; }
-.st-key-student_auth_header img[alt="Nexusclass AI"] { display:block; width:min(400px,100%); height:auto; }
-.st-key-student_auth_header [data-testid="stColumn"]:has(button) { display:flex; justify-content:flex-end; }
-.face-login-hero {
-    box-sizing:border-box;
-    width:100%;
-    margin:0 auto;
-    padding:1rem 0 1.2rem;
-    text-align: left;
-}
-.face-login-hero .eyebrow {
-    color: #8a7650;
-    font-size: .7rem;
-    font-weight: 700;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-}
-.face-login-hero h1 {
-    margin: .35rem 0 .4rem;
-    color: #26382e;
-    font-size: clamp(1.65rem, 3.5vw, 2.35rem);
-    line-height: 1.15;
-}
-.face-login-hero p {
-    margin: 0;
-    color: #526457;
-    line-height: 1.55;
-}
-.st-key-face-login-camera {
-    box-sizing:border-box;
-    width:min(1216px,100%);
-    margin:0 auto;
-    padding: 1rem 1.25rem .65rem;
-    border: 1px solid #ded7c8;
-    border-radius: 12px;
-    background: #fffefa;
-    box-shadow: 0 5px 16px rgba(49,61,49,.045);
-}
-@media (max-width: 640px) {
-    .st-key-student_auth_panel { margin:.75rem auto 1rem; padding:.75rem 1rem 1.2rem; border-radius:12px; }
-    .st-key-student_auth_header img[alt="Nexusclass AI"] { width:min(300px,100%); }
-    .st-key-student_auth_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
-    .face-login-hero { padding:.8rem 0 1rem; }
-    .st-key-face-login-camera { padding: .8rem; }
-}
+.st-key-face-login-camera [data-testid="stCameraInput"] video {width:100%;height:100%;object-fit:contain}
+.st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video)::after {content:"";pointer-events:none;position:absolute;inset:14% 12% 7%;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 360' fill='none' stroke='%23e5e4ff' stroke-width='2.4' stroke-dasharray='8 8' opacity='.78'%3E%3Cellipse cx='150' cy='141' rx='82' ry='107'/%3E%3Cpath d='M66 311 Q76 249 150 249 Q224 249 234 311'/%3E%3C/svg%3E");filter:drop-shadow(0 1px 1px #090b22aa)}
+.st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p)::before,
+.st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video)::before {content:"Camera ready";position:absolute;top:14px;left:14px;pointer-events:none;border-radius:24px;padding:6px 13px 6px 28px;border:1px solid var(--nx-line);background:radial-gradient(circle at 15px 50%,var(--nx-coral) 3px,transparent 4px),#1a1d3aed;z-index:1;font:600 12px var(--nx-font);color:var(--nx-ink)}
+.st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]:has(button:disabled) [data-testid="stCameraInputWebcamStyledBox"]::before {display:none}
+.st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p)::before {content:"Permission needed";color:var(--nx-amber);background:#ffc15a16;border-color:#ffc15a45;padding:6px 12px}
+.stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div>p {color:var(--nx-ink);padding:0 16px}
+.stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div>p a {display:block;margin-top:5px;color:#c9b7ff}
+.stApp .nx-tips-row {list-style:none;margin:0;padding:4px 0;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px 20px;font:500 14px var(--nx-font);color:var(--nx-ink)}
+.stApp .nx-tip-item {display:flex;gap:8px;margin:0;align-items:center;font-size:14px;color:var(--nx-muted)}
+.nx-tip-icon {color:var(--nx-amber)}
+.nx-face-state {display:flex;align-items:center;flex-wrap:wrap;gap:12px;max-width:900px;margin:auto;padding:18px 20px;border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-card);color:var(--nx-muted);font:400 15px/1.5 var(--nx-font)}
+.nx-face-state strong {background:#ffc15a16;color:var(--nx-amber);padding:5px 12px;border-radius:24px;font-size:14px}
+.nx-face-state.nx-scanning strong {background:#9b7bff22;color:#c9b7ff}
+.nx-face-state.nx-unknown strong {background:#ff7a6622;color:#ffa696}
+.st-key-nx_new_student {margin-inline:auto}
+@media(max-width:620px){.stApp .st-key-face-login-camera{padding:12px}.stApp [data-testid="stMainBlockContainer"]:has(.st-key-student_auth_panel){padding:14px}.stApp .nx-tip-item{font-size:12px;gap:5px}.stApp .nx-tips-row{gap:8px 12px}}

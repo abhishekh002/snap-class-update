@@ -1,0 +1,14 @@
+<div class="nx-roster" role="region" aria-label="Session attendance" tabindex="0">
+  <table>
+    <thead><tr><th scope="col">Student</th><th scope="col">Registration</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td>{{ row.Student }}</td>
+        <td>{{ row["Registration Number"] }}</td>
+        <td><span class="{{ 'present' if row.is_present else 'absent' }}">{{ "Present" if row.is_present else "Absent" }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

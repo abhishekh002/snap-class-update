@@ -126,3 +126,9 @@ input, textarea, [data-baseweb="select"] > div {
     border-radius: 8px !important;
     background-color: #fffefa !important;
 }
+
+@media (prefers-reduced-motion:no-preference) {
+    @keyframes exam-enter { from { opacity:.6; transform:translateY(4px); } }
+    .st-key-student_exam_schedule,
+    .st-key-teacher_exam_schedule { animation:exam-enter .16s ease-out; }
+}

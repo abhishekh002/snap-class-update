@@ -1,0 +1,77 @@
+.stApp [data-testid="stMainBlockContainer"]:has(.st-key-nx_dashboard) {max-width:100%;padding:24px 20px}
+.stApp .st-key-nx_dashboard {display:grid;grid-template-columns:minmax(220px,2.2fr) minmax(0,7.8fr);gap:24px;align-items:start}
+.st-key-nx_dashboard>[data-testid="stLayoutWrapper"] {min-width:0;width:100%}
+.st-key-nx_dashboard>[data-testid="stLayoutWrapper"]:has(>.st-key-nx_rail) {position:sticky;top:18px;align-self:start}
+.stApp .st-key-nx_rail,.stApp .nx-surface,.stApp .st-key-nx_content [data-testid="stVerticalBlockBorderWrapper"] {padding:24px 16px;background:var(--nx-card);border:1px solid var(--nx-line);border-radius:16px}
+.stApp .st-key-nx_rail {gap:24px}
+.stApp .nx-profile {display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--nx-line);padding-bottom:16px;overflow-wrap:anywhere}
+.nx-profile .nx-symbol {height:36px;width:36px;background:var(--nx-inset);border:1px solid var(--nx-line);color:var(--nx-ink)}
+.stApp .nx-profile strong {display:block;font:700 16px/1.3 var(--nx-title)}
+.stApp .nx-profile small {display:block;margin-top:3px;font-size:13px;color:var(--nx-muted)}
+.stApp .st-key-nx_navigation {gap:8px}
+.stApp .st-key-nx_navigation .stButton button {border-radius:12px;padding:10px 14px;justify-content:flex-start;text-align:left;min-height:40px}
+.stApp .st-key-nx_navigation .stButton button[kind="tertiary"] {color:var(--nx-muted)}
+.stApp .st-key-nx_navigation .stButton button[kind="tertiary"]:hover {background:#ffffff0a;color:var(--nx-ink)}
+.stApp .st-key-nx_navigation .stButton button>div {justify-content:flex-start;width:100%}
+.stApp .st-key-nx_navigation .stButton button :is([data-testid="stMarkdownContainer"],p) {text-align:left;width:100%}
+.stApp .st-key-nx_rail_actions {border-top:1px solid var(--nx-line);padding-top:16px;gap:8px}
+.stApp .st-key-nx_rail_actions .stButton button {min-height:37px}
+.stApp .st-key-nx_content {min-width:0;gap:24px}
+.stApp :is(.nx-section,.st-key-nx_section_title) {padding:0 0 16px;border-bottom:1px solid var(--nx-line)}
+.stApp .st-key-nx_section_title {align-items:center;justify-content:space-between}
+.stApp .st-key-nx_section_title [data-testid="stElementContainer"]:first-child {width:auto}
+.stApp :is(.nx-section,.st-key-nx_section_title) h1 {font-size:clamp(24px,2.1vw,28px)}
+.stApp .nx-section p {color:var(--nx-muted);margin:6px 0 0;font-size:15px}
+.stApp .nx-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.stApp .nx-stat {padding:16px 24px;background:var(--nx-card);border:1px solid var(--nx-line);border-radius:16px}
+.nx-stat span,.nx-field span {display:block;font-size:14px;line-height:1.4;color:var(--nx-muted)}
+.nx-stat strong {display:block;font:700 24px/1.15 var(--nx-title);font-variant-numeric:tabular-nums;margin-top:7px}
+.stApp .nx-class-heading {display:flex;align-items:baseline;justify-content:space-between;gap:12px;word-break:break-word}
+.nx-class-heading>span {color:var(--nx-muted);font-size:14px}
+.stApp .nx-course .nx-metrics {margin-top:20px;gap:9px}
+.stApp .nx-course .nx-stat,.stApp .nx-field {padding:14px 16px;background:var(--nx-inset);border-radius:12px;border:1px solid var(--nx-line)}
+.stApp .nx-course .nx-stat strong {font-size:19px}
+.stApp .nx-course .nx-stat span {font-size:13px}
+.stApp .nx-caution {color:var(--nx-amber);background:#ffc15a1a;border:1px solid #ffc15a55;padding:9px 12px;border-radius:11px;font-size:13px;font-weight:600;margin-top:12px}
+.stApp .nx-history {margin-top:17px;border-top:1px solid var(--nx-line);padding-top:12px;font-size:14px}
+.stApp .nx-history summary {color:var(--nx-muted);cursor:pointer;font-weight:600}
+.stApp .nx-history div {display:flex;justify-content:space-between;gap:16px;padding:9px 12px;background:var(--nx-inset);border-radius:10px;margin-top:8px}
+.nx-history time {color:var(--nx-muted)}
+.stApp .st-key-nx_content [data-testid="stMetric"] {background:var(--nx-card);border-radius:14px;border:1px solid var(--nx-line);padding:16px;color:var(--nx-ink)}
+.stApp .st-key-nx_content [data-testid="stVerticalBlock"][style*="border: 1px"] {border-color:var(--nx-line)!important}
+.stApp :is(.st-key-nx_subjects,.st-key-nx_teacher_subjects) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+:is(.st-key-nx_subjects,.st-key-nx_teacher_subjects)>[data-testid="stLayoutWrapper"] {min-width:0;width:100%;height:100%}
+.stApp :is([class*="st-key-nx_course_"],[class*="st-key-nx_teacher_course_"]) {height:100%;justify-content:space-between}
+.stApp :is([class*="st-key-nx_course_"],[class*="st-key-nx_teacher_course_"],[class*="st-key-nx_settings_"],[class*="st-key-student_assessment_"],[class*="st-key-student_note_"],[class*="st-key-nx_teacher_note_"],[class*="st-key-nx_teacher_test_"],.st-key-student_exam_schedule,.st-key-nx_session_picker,.st-key-nx_attendance_inputs,.st-key-nx_gallery) {
+  background:var(--nx-card);padding:clamp(16px,1.9vw,24px);border:1px solid var(--nx-line);border-radius:16px;gap:16px
+}
+.stApp .nx-class-heading>span {max-width:47%;overflow-wrap:anywhere;text-align:right}
+.stApp .st-key-nx_content .stButton button p {white-space:normal}
+@media(max-width:1190px) and (min-width:961px),(max-width:810px) {
+ .stApp :is(.st-key-nx_subjects,.st-key-nx_teacher_subjects){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:960px) {
+ .stApp .st-key-nx_dashboard {grid-template-columns:minmax(0,1fr);gap:18px}
+ .st-key-nx_dashboard>[data-testid="stLayoutWrapper"]:has(>.st-key-nx_rail) {position:static}
+ .stApp .st-key-nx_rail {gap:12px;padding:15px}
+ .stApp .st-key-nx_navigation {display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:5px}
+ .stApp .st-key-nx_navigation .stButton button {justify-content:center;padding:8px 5px;height:100%}
+ .stApp .st-key-nx_navigation .stButton button>div {justify-content:center}
+ .stApp .st-key-nx_navigation .stButton button :is([data-testid="stMarkdownContainer"],p) {font-size:13px;text-align:center;width:auto}
+ .stApp .st-key-nx_rail_actions {flex-direction:row;justify-content:center;padding-top:12px}
+ .stApp .st-key-nx_rail_actions>[data-testid="stElementContainer"] {flex:1}
+ .stApp .nx-profile {padding-bottom:10px}
+}
+@media(max-width:680px) {
+ .stApp [data-testid="stMainBlockContainer"]:has(.st-key-nx_dashboard) {padding:16px}
+ .stApp .st-key-nx_content {gap:15px}
+ .stApp .nx-metrics {gap:7px}
+ .stApp .nx-stat,.stApp .nx-course .nx-stat {padding:12px 9px}
+ .stApp .nx-stat strong {font-size:20px}
+ .stApp .nx-stat span,.stApp .nx-course .nx-stat span {font-size:12px}
+ .stApp .nx-stat {display:flex;flex-direction:column;justify-content:space-between}
+ .stApp .st-key-nx_navigation {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stApp .st-key-nx_navigation>[data-testid="stElementContainer"]:last-child {grid-column:1/-1}
+ .stApp .st-key-nx_section_title .stButton button {padding:8px 12px}
+ .stApp .st-key-nx_section_title .stButton button p {font-size:12px}
+}

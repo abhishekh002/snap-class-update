@@ -4,18 +4,13 @@ import mimetypes
 from html import escape
 from src.ai.document_reader import extract_document_text
 from src.database.notes_db import get_note_download, get_notes_for_teacher, delete_note
-from src.database.live_tests_db import (
-    get_teacher_live_test_attempts,
-    get_teacher_live_tests,
-    live_test_deadline,
-)
+from src.database.live_tests_db import get_teacher_live_tests
 from src.components.dialog_upload_note import upload_note_dialog
 from src.components.dialog_blackboard_digitizer import blackboard_digitizer_dialog
 from src.components.assessment_flow import render_assessment_tab
 from src.components.live_test import (
-    LOCAL_TIMEZONE,
     render_live_test_tab,
-    render_teacher_live_test_review,
+    render_teacher_test_panel,
 )
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
@@ -28,10 +23,7 @@ from storage3.exceptions import StorageApiError
 
 from src.components.footer import render_footer
 from src.components.dialog_create_subject import create_subject_dialog
-from src.ui import read_asset, render_html, show_css, show_html
-from src.ui.base_layout import style_base_layout, style_sunset
-
-from src.components.header import LOGO_DATA_URI
+from src.ui import midnight, portal_bar, read_asset, render_html, show_html
 
 from src.database.db import (
     check_teacher_exists,
@@ -156,16 +148,16 @@ def register_teacher(
 
 
 def teacher_screen():
-    style_base_layout()
     if st.session_state.get("teacher_data") is not None:
-        style_sunset("teacher-dashboard")
+        midnight("teacher-dashboard")
         teacher_dashboard()
-    elif st.session_state.get("teacher_login_type", "login") == "login":
-        style_sunset("teacher-reset" if st.query_params.get("reset_token") else "teacher-login")
-        teacher_screen_login()
-    elif st.session_state.teacher_login_type == "register":
-        style_sunset("teacher-register")
-        teacher_screen_register()
+    else:
+        register = st.session_state.get("teacher_login_type") == "register" and not st.query_params.get("reset_token")
+        midnight("teacher-register" if register else "teacher-login")
+        if register:
+            teacher_screen_register()
+        else:
+            teacher_screen_login()
 
 
 def teacher_dashboard():
@@ -185,67 +177,37 @@ def teacher_dashboard():
         current_tab = "take_attendance"
         st.session_state.current_teacher_tab = current_tab
 
-    show_css("teacher/dashboard.css")
     teacher_name = teacher.get("name") or "Teacher"
-    with st.container(key="teacher_dashboard_panel"):
-        with st.container(key="teacher_dashboard_topbar"):
-            logo_col, action_col = st.columns([3, 2], vertical_alignment="center", gap="large")
-            with logo_col:
-                show_html("teacher/logo.html", logo_url=LOGO_DATA_URI)
-            with action_col:
-                btn_ai_col, btn_log_col = st.columns(2, gap="small")
-                with btn_ai_col:
-                    if st.button("AI Studio", key="teacher_ai_header_btn", icon=":material/auto_awesome:", width="stretch"):
-                        open_ai_learning_dialog(audience="teacher")
-                with btn_log_col:
-                    if st.button("Logout", type="secondary", key="teacher_logout", width="stretch"):
-                        del st.session_state["teacher_data"]
-                        st.session_state["teacher_login_type"] = "login"
-                        st.session_state.pop("current_teacher_tab", None)
-                        st.rerun()
-        show_html("teacher/welcome.html", teacher_name=teacher_name)
+    with st.container(key="nx_dashboard"):
+        with st.container(key="nx_rail"):
+            show_html("teacher/welcome.html", teacher_name=teacher_name)
+            with st.container(key="nx_navigation"):
+                for tab, title in section_titles.items():
+                    st.button(
+                        title, key=tab, width="stretch",
+                        type="primary" if current_tab == tab else "tertiary",
+                        on_click=st.session_state.update, kwargs={"current_teacher_tab": tab},
+                    )
+            with st.container(key="nx_rail_actions"):
+                if st.button("AI Studio", key="teacher_ai_header_btn", type="primary", width="stretch"):
+                    open_ai_learning_dialog(audience="teacher")
+                if st.button("Logout", key="teacher_logout", width="stretch"):
+                    for key in ("teacher_data", "current_teacher_tab", "attendance_images"):
+                        st.session_state.pop(key, None)
+                    st.session_state.teacher_login_type = "login"
+                    st.rerun()
 
-    show_css("teacher/navigation.css")
-
-    with st.container(key="teacher_dashboard_tabs"):
-        tab1, tab2, tab3, tab4, tab5 = st.columns(5, gap="small")
-        with tab1:
-            type1 = "primary" if st.session_state.current_teacher_tab == "take_attendance" else 'tertiary'
-            if st.button("Take Attendance", width="stretch", type=type1, icon=":material/fact_check:", key="take_attendance"):
-                st.session_state.current_teacher_tab = "take_attendance"
-                st.rerun()
-        with tab2:
-            type2 = "primary" if st.session_state.current_teacher_tab == "manage_subjects" else 'tertiary'
-            if st.button("Manage Subjects", width="stretch", type=type2, icon=":material/menu_book:", key="manage_subjects"):
-                st.session_state.current_teacher_tab = "manage_subjects"
-                st.rerun()
-        with tab3:
-            type3 = "primary" if st.session_state.current_teacher_tab == "attendance_records" else 'tertiary'
-            if st.button("Attendance Records", width="stretch", type=type3, icon=":material/assignment:", key="attendance_records"):
-                st.session_state.current_teacher_tab = "attendance_records"
-                st.rerun()
-        with tab4:
-            type4 = "primary" if st.session_state.current_teacher_tab == "live_tests" else 'tertiary'
-            if st.button("Live Tests", width="stretch", type=type4, icon=":material/timer:", key="live_tests"):
-                st.session_state.current_teacher_tab = "live_tests"
-                st.rerun()
-        with tab5:
-            type5 = "primary" if st.session_state.current_teacher_tab == "course_notes" else 'tertiary'
-            if st.button("Course Notes", width="stretch", type=type5, icon=":material/folder_shared:", key="course_notes"):
-                st.session_state.current_teacher_tab = "course_notes"
-                st.rerun()
-    with st.container(key="teacher_dashboard_content"):
-        st.divider()
-        if st.session_state.current_teacher_tab == "take_attendance":
-            teacher_tab_take_attendance()
-        if st.session_state.current_teacher_tab == "manage_subjects":
-            teacher_tab_manage_subjects()
-        if st.session_state.current_teacher_tab == "attendance_records":
-            teacher_tab_attendance_records()
-        if st.session_state.current_teacher_tab == "live_tests":
-            teacher_tab_live_tests()
-        if st.session_state.current_teacher_tab == "course_notes":
-            teacher_tab_course_notes()
+        with st.container(key="nx_content"):
+            if current_tab == "live_tests":
+                with st.container(key="teacher_exam_schedule"):
+                    teacher_tab_live_tests()
+            else:
+                {
+                    "take_attendance": teacher_tab_take_attendance,
+                    "manage_subjects": teacher_tab_manage_subjects,
+                    "attendance_records": teacher_tab_attendance_records,
+                    "course_notes": teacher_tab_course_notes,
+                }[current_tab]()
     render_footer()
 
 
@@ -329,7 +291,6 @@ def teacher_tab_course_notes():
         "Upload notes and study guides for your classes. Enrolled students can access them here.",
         "Learning resources",
     )
-    show_css("teacher/course_notes.css")
 
     col_up, col_bb, col_ai = st.columns([1, 1, 1])
     with col_up:
@@ -337,11 +298,11 @@ def teacher_tab_course_notes():
             upload_note_dialog()
         st.caption("Share PDFs, slides, and study guides with your class.")
     with col_bb:
-        if st.button("Blackboard-to-Notes Auto-Digitizer", icon=":material/photo_camera:", key="btn_bb_digitize", width="stretch", help="Turn a classroom board photo into structured notes."):
+        if st.button("Digitize Board", icon=":material/photo_camera:", key="btn_bb_digitize", width="stretch", help="Turn a classroom board photo into structured notes."):
             blackboard_digitizer_dialog()
         st.caption("Turn board photos into shareable notes.")
     with col_ai:
-        if st.button("Lesson & Discussion Studio", icon=":material/auto_awesome:", key="btn_teacher_notes_ai", width="stretch"):
+        if st.button("Lesson Studio", icon=":material/auto_awesome:", key="btn_teacher_notes_ai", width="stretch"):
             open_ai_learning_dialog(audience="teacher")
         st.caption("Plan lessons, class discussions, and quick quizzes.")
 
@@ -352,14 +313,10 @@ def teacher_tab_course_notes():
         st.error(f"Could not load course notes: {error}")
         return
     if not notes:
-        st.info("You haven't uploaded any notes yet. Use Upload Course Notes or Blackboard-to-Notes Auto-Digitizer above to get started.")
+        st.info("You haven't uploaded any notes yet. Use Upload Course Notes or Digitize Board above to get started.")
         return
 
-    st.info(
-        "To schedule a test, find its course note below and choose **Live Test**. "
-        "Review the AI-generated questions before publishing; students will find "
-        "published tests in their Live Tests dashboard."
-    )
+    st.caption("Choose Live Test on a note to schedule a test. Review the questions before publishing.")
 
     subjects_map = {}
     for n in notes:
@@ -367,19 +324,18 @@ def teacher_tab_course_notes():
         subjects_map.setdefault(s_name, []).append(n)
 
     for subj_name, subj_notes in subjects_map.items():
-        st.subheader(f"📖 {subj_name}")
+        st.subheader(subj_name)
         for note in subj_notes:
-            with st.container(border=True):
-                c_info, c_action = st.columns([3, 1])
-                with c_info:
+            with st.container(key=f"nx_teacher_note_{note['id']}"):
+                with st.container(gap="xxsmall"):
                     st.markdown(f"**{note['title']}**")
                     if note.get("description"):
                         st.markdown(sanitize_mermaid_blocks(note["description"]))
                     st.caption(f"Uploaded: {note.get('created_at', '')} | Size: {note.get('file_size_kb', 0)} KB")
-                with c_action:
-                    if st.button("Assessment", key=f"assessment_teacher_{note['id']}", width="stretch", icon=":material/assignment:"):
+                with st.container(horizontal=True, gap="small"):
+                    if st.button("Assessment", key=f"assessment_teacher_{note['id']}", icon=":material/assignment:"):
                         _teacher_note_assessment_dialog(note)
-                    if st.button("Live Test", key=f"live_test_teacher_{note['id']}", width="stretch", icon=":material/timer:"):
+                    if st.button("Live Test", key=f"live_test_teacher_{note['id']}", icon=":material/timer:"):
                         _teacher_note_live_test_dialog(note)
                     try:
                         download = get_note_download(note)
@@ -389,7 +345,7 @@ def teacher_tab_course_notes():
                     if download:
                         file_bytes, file_name = download
                         st.download_button(
-                            label="⬇️ Download Original File",
+                            label="Download", icon=":material/download:",
                             data=file_bytes,
                             file_name=file_name,
                             mime=(
@@ -397,10 +353,9 @@ def teacher_tab_course_notes():
                                 or "application/octet-stream"
                             ),
                             key=f"dl_teacher_{note['id']}",
-                            width="stretch",
                             on_click="ignore",
                         )
-                    if st.button("🗑️ Delete", key=f"del_note_{note['id']}", width="stretch"):
+                    if st.button("Delete", key=f"del_note_{note['id']}", icon=":material/delete:"):
                         try:
                             deleted = delete_note(note["id"], teacher_id)
                         except (
@@ -428,87 +383,42 @@ def teacher_tab_live_tests():
         "teacher_id", st.session_state.teacher_data.get("id")
     )
     _teacher_section_header(
-        "Course Live Tests",
+        "Live Tests",
         "Create tests from course notes or private external uploads, then grade and publish results.",
         "Teacher tools",
     )
-    st.info(
-        "Choose a course note to begin, or create a standalone test from the + upload option. "
-        "External source files stay private to the teacher; students only receive the reviewed test."
-    )
-    st.caption(
-        "MCQ questions are marked automatically. Gemini suggests marks and feedback for written answers; "
-        "review submissions and approve marks before publishing results to students."
-    )
+    st.caption("Students see only the published test. Review suggested marks before publishing written results.")
     if st.button(
-        "+ Upload material and create standalone test",
+        "Create standalone test",
         type="primary",
         icon=":material/add:",
         key="teacher_standalone_upload_test",
     ):
         _teacher_external_live_test_dialog(teacher_id)
     try:
-        subjects = get_teacher_subject(teacher_id)
-    except Exception as error:
-        subjects = []
-        st.error(f"Could not load your courses: {error}")
-
-    try:
-        notes = get_notes_for_teacher(teacher_id)
+        with st.spinner("Loading courses and exam schedules…"):
+            subjects = get_teacher_subject(teacher_id)
+            notes = get_notes_for_teacher(teacher_id)
+            schedule = get_teacher_live_tests()
     except (APIError, PermissionError, RuntimeError) as error:
-        st.error(f"Could not load course notes for live tests: {error}")
+        st.error(f"Could not load your exam schedule: {error}")
         return
+
+    by_note, standalone = {}, {}
+    for test in schedule:
+        if test.get("note_id") is None:
+            standalone.setdefault(str(test["subject_id"]), []).append(test)
+        else:
+            by_note.setdefault(str(test["note_id"]), []).append(test)
     if not notes:
-        st.info("No course notes yet. Use the + button above to create a standalone test from a private upload.")
+        st.info("No course notes yet. Use Create standalone test above to create a standalone test from a private upload.")
 
     for subject in subjects:
-        try:
-            standalone_tests = get_teacher_live_tests(
-                None, subject_id=subject["subject_id"]
-            )
-        except (APIError, PermissionError, RuntimeError) as error:
-            st.error(f"Could not load standalone tests for {subject['name']}: {error}")
-            continue
-        if not standalone_tests:
-            continue
-        st.markdown(f"#### {escape(str(subject['name']))} · External source tests")
-        for test in standalone_tests:
-            start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-            start_local = start.astimezone(LOCAL_TIMEZONE)
-            duration_minutes = int(test["duration_minutes"])
-            deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
-            with st.expander(
-                f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time"
-            ):
-                st.write(f"Topics: {', '.join(test.get('topics') or [])}")
-                st.caption(
-                    f"Standalone test · Duration {duration_minutes / 60:g} hour(s) · "
-                    f"Deadline {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
-                )
-                try:
-                    attempts = get_teacher_live_test_attempts(str(test["id"]))
-                except (APIError, PermissionError, RuntimeError) as error:
-                    st.error(f"Could not load student marks: {error}")
-                    continue
-                if attempts:
-                    st.dataframe(
-                        [
-                            {
-                                "Student": row.get("student_name", "Student"),
-                                "Status": row.get("status"),
-                                "Mark": f"{row['score']}%" if row.get("score") is not None else row.get("grading_status", "Pending teacher review").replace("_", " ").title(),
-                                "Submitted": row.get("submitted_at"),
-                            }
-                            for row in attempts
-                        ],
-                        hide_index=True,
-                        width="stretch",
-                    )
-                else:
-                    st.caption("No students have started this test yet.")
-                render_teacher_live_test_review(
-                    test, attempts, key_prefix=f"teacher_standalone_test_{test['id']}"
-                )
+        tests = standalone.get(str(subject["subject_id"]), [])
+        if tests:
+            st.markdown(f"#### {escape(str(subject['name']))} · External source tests")
+            for test in tests:
+                render_teacher_test_panel(test, key_prefix="teacher_standalone_test")
 
     notes_by_subject = {}
     for note in notes:
@@ -516,8 +426,8 @@ def teacher_tab_live_tests():
     for subject_name, subject_notes in notes_by_subject.items():
         st.markdown(f"#### {escape(str(subject_name))}")
         for note in subject_notes:
-            with st.container(border=True):
-                note_column, action_column = st.columns([4, 1], vertical_alignment="center")
+            with st.container(key=f"nx_teacher_test_{note['id']}"):
+                note_column, action_column = st.columns([3, 1], vertical_alignment="center")
                 with note_column:
                     st.markdown(f"**{escape(str(note.get('title') or 'Untitled course note'))}**")
                     if note.get("description"):
@@ -528,133 +438,60 @@ def teacher_tab_live_tests():
                     )
                 with action_column:
                     if st.button(
-                        "Schedule / Manage",
+                        "Manage",
                         key=f"teacher_live_test_dashboard_{note['id']}",
                         icon=":material/timer:",
                         width="stretch",
                     ):
                         _teacher_note_live_test_dialog(note)
 
-                try:
-                    tests = get_teacher_live_tests(str(note["id"]))
-                except (APIError, PermissionError, RuntimeError) as error:
-                    st.error(f"Could not load test results for this note: {error}")
-                    continue
-
-                for test in tests:
-                    start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-                    start_local = start.astimezone(LOCAL_TIMEZONE)
-                    duration_minutes = int(test["duration_minutes"])
-                    deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
-                    with st.expander(
-                        f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time"
-                    ):
-                        st.write(f"Topics: {', '.join(test.get('topics') or [])}")
-                        st.caption(
-                            f"Duration: {duration_minutes / 60:g} hour(s) · "
-                            f"Deadline: {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
-                        )
-                        try:
-                            attempts = get_teacher_live_test_attempts(str(test["id"]))
-                        except (APIError, PermissionError, RuntimeError) as error:
-                            st.error(f"Could not load student marks: {error}")
-                            continue
-                        submitted = [row for row in attempts if row.get("status") == "submitted"]
-                        if submitted:
-                            st.success(
-                                f"{len(submitted)} submitted test"
-                                f"{'s' if len(submitted) != 1 else ''} · marks saved"
-                            )
-                            st.dataframe(
-                                [
-                                    {
-                                        "Student": row.get("student_name", "Student"),
-                                        "Status": row.get("status"),
-                                        "Mark": f"{row['score']}%" if row.get("score") is not None else row.get("grading_status", "Pending teacher review").replace("_", " ").title(),
-                                        "Submitted": row.get("submitted_at"),
-                                    }
-                                    for row in attempts
-                                ],
-                                hide_index=True,
-                                width="stretch",
-                            )
-                        elif attempts:
-                            st.info("Students have started, but no tests have been submitted yet.")
-                            st.dataframe(
-                                [
-                                    {
-                                        "Student": row.get("student_name", "Student"),
-                                        "Status": row.get("status"),
-                                        "Mark": "—",
-                                        "Submitted": row.get("submitted_at"),
-                                    }
-                                    for row in attempts
-                                ],
-                                hide_index=True,
-                                width="stretch",
-                            )
-                        else:
-                            st.caption("No students have started this live test yet.")
-                        render_teacher_live_test_review(
-                            test, attempts, key_prefix=f"teacher_dashboard_test_{test['id']}"
-                        )
+                for test in by_note.get(str(note["id"]), []):
+                    render_teacher_test_panel(test, key_prefix="teacher_dashboard_test")
 
 
 def teacher_tab_take_attendance():
     teacher_id = st.session_state.teacher_data['teacher_id']
     _teacher_section_header(
-        "Take Attendance with AI",
-        "Choose a class, add classroom photos, and review the AI attendance results.",
+        "Take Attendance",
+        "Select a subject, upload classroom photos, and run face or voice attendance.",
         "Smart attendance",
     )
-
-    if 'attendance_images' not in st.session_state:
-        st.session_state.attendance_images = []
-
+    st.session_state.setdefault("attendance_images", [])
     subjects = get_teacher_subject(teacher_id)
     if not subjects:
-        st.warning("You haven't created any subjects yet. Create one to get started.")
+        st.info("Create a subject before taking attendance.")
+        st.button("Manage Subjects", key="start_first_subject", on_click=st.session_state.update,
+                  kwargs={"current_teacher_tab": "manage_subjects"})
         return
-
-    subject_options = {f"{s['name']} - {s['subject_code']}": s['subject_id'] for s in subjects}
-
-    col1, col2 = st.columns([3, 1],vertical_alignment='bottom')
-
-    with col1:
-        selected_subject_label = st.selectbox('Select Subject', options=list(subject_options.keys()))
-
-    with col2:
-        if st.button(
-            "Add Photos",
-            type="primary",
-            icon=":material/add_a_photo:",
-            width="stretch",
-        ):
-            add_photos_dialog()
+    subject_options = {f"{s['name']} ({s['subject_code']})": s['subject_id'] for s in subjects}
+    with st.container(key="nx_attendance_inputs"):
+        col1, col2 = st.columns(2, vertical_alignment="bottom", gap="medium")
+        with col1:
+            selected_subject_label = st.selectbox("Subject", options=list(subject_options))
+        with col2:
+            st.markdown("**Classroom Photos**")
+            if st.button("Add Photos", key="nx_add_photos", width="stretch"):
+                add_photos_dialog()
     selected_subject_id = subject_options[selected_subject_label]
+    photos = st.session_state.attendance_images
+    with st.container(key="nx_gallery"):
+        if photos:
+            with st.container(key="nx_photo_grid"):
+                for idx, img in enumerate(photos):
+                    st.image(img, width="stretch", caption=f"Photo {idx + 1}")
+        else:
+            show_html("teacher/photos_empty.html")
+    has_photos = bool(photos)
+    if len(photos) > 1:
+        st.caption("Students who appear in more than one photo are counted once.")
 
-    st.divider()
-    if 'attendance_images' in st.session_state and st.session_state.attendance_images:
-        st.header('Added Photos')
-        gallery_cols = st.columns(4)
-
-        for idx, img in enumerate(st.session_state.attendance_images):
-            with gallery_cols[idx % 4]:
-                st.image(img, width='stretch', caption=f'Photo {idx+1}')
-    has_photos = bool(st.session_state.attendance_images)
-    if len(st.session_state.attendance_images) > 1:
-        st.info(
-            f"📐 **Panoramic Multi-Shot Roll Call Active** ({len(st.session_state.attendance_images)} room angles staged). "
-            "The AI pipeline will scan all room angles and automatically deduplicate students who appear in overlapping edge sections."
-        )
-
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3 = st.columns([1, 2, 2], gap="small")
 
     with c1:
         if st.button(
-            "Clear all photos",
+            "Clear",
             width="stretch",
-            type="tertiary",
+            type="secondary",
             icon=":material/delete:",
             disabled=not has_photos,
         ):
@@ -666,7 +503,7 @@ def teacher_tab_take_attendance():
         if st.button(
             "Run Face Analysis",
             width="stretch",
-            type="secondary",
+            type="primary",
             icon=":material/analytics:",
             disabled=not has_photos,
         ):
@@ -782,8 +619,8 @@ def teacher_tab_take_attendance():
             )
     with c3:
         if st.button(
-            "Use Voice Attendance",
-            type="primary",
+            "Voice Attendance",
+            type="secondary",
             width="stretch",
             icon=":material/mic:",
         ):
@@ -798,52 +635,31 @@ def teacher_tab_manage_subjects():
         "Organize your classes, share enrollment codes, and track class activity.",
         "Class setup",
     )
-    _, create_col = st.columns([3, 1])
-    with create_col:
-        if st.button('Create New Subject', width='stretch'):
-            create_subject_dialog(teacher_id)
+    if st.button("Create New Subject", type="primary", icon=":material/add:"):
+        create_subject_dialog(teacher_id)
 
     subjects = get_teacher_subject(teacher_id)
-    if subjects:
-        for sub in subjects:
-            stats = [
-                ("👥", "Students", sub["total_students"]),
-                ("⏰", "Attendance Records", sub["total_attendance_records"]),
-            ]
-
-            def subject_actions(
-                subject_name=sub["name"],
-                subject_code=sub["subject_code"],
-                subject_id=sub["subject_id"],
-            ):
-                share_col, delete_col = st.columns(2)
-                with share_col:
-                    if st.button(
-                        "Share subject code",
-                        key=f"share_{subject_code}",
-                        icon=":material/share:",
-                        width="stretch",
-                    ):
-                        share_subject_dialog(subject_name, subject_code)
-                with delete_col:
-                    if st.button(
-                        "Delete",
-                        key=f"delete_{subject_id}",
-                        icon=":material/delete:",
-                        type="secondary",
-                        width="stretch",
-                    ):
-                        confirm_delete_subject(subject_id, subject_name, teacher_id)
-
-            Subject_card(
-                name=sub["name"],
-                code=sub["subject_code"],
-                section=sub["section"],
-                stats=stats,
-                footer_callback=subject_actions,
-            )
-    else:
+    if not subjects:
         st.info("No subjects found. Create one above.")
+        return
+
+    with st.container(key="nx_teacher_subjects"):
+        for sub in subjects:
+            with st.container(key=f"nx_teacher_course_{sub['subject_id']}"):
+                Subject_card(
+                    name=sub["name"], code=sub["subject_code"], section=sub.get("section"),
+                    stats=[
+                        ("", "enrolled students", sub["total_students"]),
+                        ("", "attendance records", sub["total_attendance_records"]),
+                    ],
+                )
+                with st.container(horizontal=True, gap="small"):
+                    if st.button("Share subject code", key=f"share_{sub['subject_code']}", icon=":material/share:"):
+                        share_subject_dialog(sub["name"], sub["subject_code"])
+                    if st.button("Delete", key=f"delete_{sub['subject_id']}", icon=":material/delete:"):
+                        confirm_delete_subject(sub["subject_id"], sub["name"], teacher_id)
+
+
 def teacher_tab_attendance_records():
     _teacher_section_header(
         "Attendance Records",
@@ -905,119 +721,29 @@ def teacher_tab_attendance_records():
         return
 
     records_df = pd.DataFrame(rows)
-    summary = (
-        records_df.groupby(
-            ["ts_group", "Time", "Subject", "Subject Code"],
-            dropna=False,
-        )
-        .agg(
-            Present_Count=("is_present", "sum"),
-            Total_Count=("is_present", "count"),
-        )
-        .reset_index()
-    )
-    session_options = {}
-    for index, session in summary.reset_index(drop=True).iterrows():
-        label = (
-            f"{session['Time']} - {session['Subject']} | "
-            f"{session['Subject Code']} | Session {index + 1}"
-        )
-        session_options[label] = (session["ts_group"], session["Subject Code"])
-
-    with st.container(border=True):
-        st.markdown("#### View student attendance")
-        st.caption("Choose a session to see each student's attendance result.")
-        selected_session_label = st.selectbox(
-            "Attendance session",
-            list(session_options),
+    sessions = records_df.drop_duplicates(["ts_group", "Subject Code"]).sort_values("ts_group", ascending=False)
+    options = {
+        (row["ts_group"], row["Subject Code"]): f"{row['Subject Code']} · {row['Time']} · {row['Subject']}"
+        for _, row in sessions.iterrows()
+    }
+    with st.container(key="nx_session_picker"):
+        session_time, session_code = st.selectbox(
+            "Session", list(options), format_func=options.get,
             key=f"attendance_detail_picker_{teacher_id}",
         )
-        show_detail = st.button(
-            "Show attendance",
-            icon=":material/visibility:",
-            type="secondary",
-            width="stretch",
-            key=f"show_attendance_detail_{teacher_id}",
-        )
-        detail_state_key = f"selected_attendance_detail_{teacher_id}"
-        if show_detail:
-            st.session_state[detail_state_key] = selected_session_label
-
-    if st.session_state.get(detail_state_key) == selected_session_label:
-        session_time, session_code = session_options[selected_session_label]
-        detail_rows = records_df[
-            (records_df["ts_group"] == session_time)
-            & (records_df["Subject Code"] == session_code)
-        ]
-        show_css("teacher/attendance.css")
-        show_html(
-            "teacher/attendance_heading.html",
-            session_title=selected_session_label.rsplit(" | Session ", 1)[0],
-        )
-        present_count = int(detail_rows["is_present"].sum())
-        total_count = len(detail_rows)
-        present_metric, absent_metric, total_metric = st.columns(3)
-        present_metric.metric("Present", present_count)
-        absent_metric.metric("Absent", total_count - present_count)
-        total_metric.metric("Students", total_count)
-
-        detail_table = detail_rows[
-            ["Student", "Registration Number", "is_present"]
-        ].rename(
-            columns={"is_present": "Present"}
-        )
-        detail_table["Present"] = detail_table["Present"].map(
-            {True: "Present", False: "Absent"}
-        )
-        styled_detail_table = (
-            detail_table.style
-            .set_table_styles(
-                [
-                    {
-                        "selector": "table",
-                        "props": [
-                            ("border-collapse", "separate"),
-                            ("border-spacing", "0"),
-                            ("border", "1px solid #dce1d6"),
-                            ("border-radius", "14px"),
-                            ("overflow", "hidden"),
-                        ],
-                    },
-                    {
-                        "selector": "thead th",
-                        "props": [
-                            ("background-color", "#e6ece1"),
-                            ("color", "#385844"),
-                            ("font-weight", "700"),
-                            ("padding", ".8rem 1rem"),
-                            ("border-bottom", "1px solid #dce1d6"),
-                        ],
-                    },
-                    {
-                        "selector": "tbody td",
-                        "props": [
-                            ("color", "#26382e"),
-                            ("padding", ".8rem 1rem"),
-                            ("border-bottom", "1px solid #e8ebe4"),
-                        ],
-                    },
-                    {
-                        "selector": "tbody tr:nth-child(even) td",
-                        "props": [("background-color", "#f8f7f1")],
-                    },
-                ]
-            )
-            .map(
-                lambda value: (
-                    "background-color: #e2eadc; color: #385844; font-weight: 700;"
-                    if value == "Present"
-                    else "background-color: #efe3d7; color: #744b40; font-weight: 700;"
-                ),
-                subset=["Present"],
-            )
-        )
-        st.dataframe(styled_detail_table, hide_index=True, width="stretch")
-
+    detail = records_df.loc[
+        (records_df["ts_group"] == session_time) & (records_df["Subject Code"] == session_code),
+        ["Student", "Registration Number", "is_present"],
+    ]
+    present = int(detail["is_present"].sum())
+    show_html("student/metrics.html", metrics=[
+        ("Total students", len(detail)), ("Present", present), ("Absent", len(detail) - present),
+    ])
+    st.html(render_html("teacher/roster.html", rows=detail.to_dict("records")))
+    with st.expander("Search, sort or download this session"):
+        table = detail.rename(columns={"is_present": "Status"})
+        table["Status"] = table["Status"].map({True: "Present", False: "Absent"})
+        st.dataframe(table, hide_index=True, width="stretch")
 
 
 def teacher_password_reset():
@@ -1087,10 +813,6 @@ def teacher_password_reset():
 
 
 
-def _teacher_auth_styles():
-    show_css("teacher/auth.css")
-
-
 def _teacher_auth_hero(title, description):
     show_html("teacher/auth_heading.html", title=title, description=description)
 
@@ -1106,7 +828,7 @@ _reset_countdown = st.components.v2.component(
 )
 
 
-@st.dialog("Forgot password?", width="medium")
+@st.dialog("Reset teacher password", width="medium")
 def _teacher_forgot_password_dialog():
     pending_otp = st.session_state.get("password_reset_otp")
     if pending_otp and pending_otp.get("code"):
@@ -1115,8 +837,10 @@ def _teacher_forgot_password_dialog():
         pending_otp = None
     if pending_otp and "teacher_reset_email" not in st.session_state:
         st.session_state["teacher_reset_email"] = pending_otp["email"]
+    if not pending_otp:
+        st.caption("Enter your email to receive a reset code. Codes expire in 10 minutes. You have five attempts.")
     reset_email = st.text_input(
-        "Teacher account email",
+        "Teacher email",
         placeholder="teacher@example.com",
         key="teacher_reset_email",
     )
@@ -1127,7 +851,10 @@ def _teacher_forgot_password_dialog():
         pending_otp = None
         st.warning("The email address changed. Request a new reset code.")
 
-    send_area = st.empty()
+    with st.container(key="nx_reset_actions", horizontal=True, horizontal_alignment="right"):
+        if st.button("Cancel", key="teacher_reset_cancel"):
+            st.rerun()
+        send_area = st.empty()
     remaining = reset_resend_wait(reset_email_normalized)
     # Read the click before rendering the action so delivery, cooldown and
     # retry all occupy the same place and there is never a second send button.
@@ -1153,8 +880,8 @@ def _teacher_forgot_password_dialog():
                 on_elapsed_change=lambda: None,
             )
     else:
-        send_label = "Resend code" if pending_otp else "Send password reset code"
-        send_area.button(send_label, key="send_teacher_reset_code")
+        send_label = "Resend code" if pending_otp else "Send reset code"
+        send_area.button(send_label, type="primary", key="send_teacher_reset_code")
 
     pending_otp = st.session_state.get("password_reset_otp")
     if pending_otp:
@@ -1218,134 +945,79 @@ def _teacher_forgot_password_dialog():
                 )
                 st.rerun()
 
+def _auth_home():
+    st.session_state.update(login_type=None, teacher_login_type="login")
+    st.session_state.pop("current_teacher_tab", None)
+
+
+def _teacher_form(*, register):
+    state = st.session_state
+    with st.container(key="nx_auth"):
+        portal_bar("register_back_home" if register else "loginbackbtn", _auth_home)
+        with st.container(key="nx_auth_grid"):
+            with st.container(key="nx_auth_copy"):
+                if register:
+                    _teacher_auth_hero("Create your teacher account",
+                                       "Set up your workspace to manage classes and student attendance.")
+                elif state.get("home_exam_role") == "teacher":
+                    _teacher_auth_hero("Manage exams", "Sign in to schedule tests, grade submissions, and publish results.")
+                else:
+                    _teacher_auth_hero("Sign in to Teacher Space", "Manage attendance, subjects, and classroom learning.")
+            with st.container(key="nx_auth_fields"):
+                if register:
+                    username_col, name_col = st.columns(2)
+                    with username_col:
+                        username = st.text_input("Username", key="teacher_register_username", placeholder="Your username")
+                    with name_col:
+                        name = st.text_input("Name", key="teacher_register_name", placeholder="Full name")
+                prefix = "teacher_register" if register else "teacher_login"
+                email = st.text_input("Email", key=f"{prefix}_email", placeholder="teacher@example.com")
+                if register:
+                    left, right = st.columns(2)
+                    with left:
+                        password = st.text_input("Password", type="password", placeholder="Enter password", key="teacher_register_password")
+                    with right:
+                        confirm = st.text_input("Confirm password", type="password", placeholder="Confirm password", key="teacher_register_password_confirm")
+                    st.caption("Password must be at least 6 characters.")
+                    if st.button("Register now", type="primary", width="stretch"):
+                        success, message = register_teacher(username, name, email, password, confirm)
+                        if success:
+                            state.teacher_registration_message = message
+                            state.teacher_login_type = "login"
+                            st.rerun()
+                        st.error(message)
+                else:
+                    password = st.text_input("Password", type="password", placeholder="Enter password", key="teacher_login_password")
+                    if st.button("Login", type="primary", width="stretch"):
+                        teacher = teacher_login(email, password)
+                        if teacher:
+                            state.teacher_data = teacher
+                            st.rerun()
+                        st.error("Invalid email or password.")
+                st.button("Log in instead" if register else "Register instead", type="secondary", width="stretch",
+                          on_click=state.update, kwargs={"teacher_login_type": "login" if register else "register"})
+                if st.button("Forgot password?", key="open_teacher_password_reset", type="tertiary",
+                             icon=":material/lock_reset:", width="stretch"):
+                    _teacher_forgot_password_dialog()
+    render_footer()
+
+
 def teacher_screen_login():
-    if "teacher_registration_message" in st.session_state:
-        st.success(st.session_state.pop("teacher_registration_message"))
-    if "teacher_registration_warning" in st.session_state:
-        st.warning(st.session_state.pop("teacher_registration_warning"))
-    if "teacher_password_reset_success" in st.session_state:
-        st.success(st.session_state.pop("teacher_password_reset_success"))
+    for key, show in (("teacher_registration_message", st.success),
+                      ("teacher_registration_warning", st.warning),
+                      ("teacher_password_reset_success", st.success)):
+        if key in st.session_state:
+            show(st.session_state.pop(key))
     if st.query_params.get("reset_token"):
         with st.container(key="teacher_reset_panel"):
             teacher_password_reset()
         render_footer()
         return
+    _teacher_form(register=False)
 
-    _teacher_auth_styles()
-    with st.container(key="teacher_auth_panel"):
-        with st.container(key="teacher_auth_header"):
-            c1, c2 = st.columns([3, 1], vertical_alignment="center", gap="large")
-            with c1:
-                show_html("teacher/auth_logo.html", logo_url=LOGO_DATA_URI)
-            with c2:
-                if st.button("Back to Home", type="secondary", key="loginbackbtn"):
-                    st.session_state["login_type"] = None
-                    st.session_state["teacher_login_type"] = "login"
-                    st.session_state.pop("current_teacher_tab", None)
-                    st.rerun()
-
-        if st.session_state.get("home_exam_role") == "teacher":
-            _teacher_auth_hero(
-                "Manage exams",
-                "Sign in to schedule tests, grade submissions, and publish results.",
-            )
-        else:
-            _teacher_auth_hero(
-                "Welcome, teacher",
-                "Sign in to manage attendance, subjects, and classroom learning.",
-            )
-    with st.container(key="teacher_auth_fields"):
-        teacher_email = st.text_input(
-            "Enter your email address",
-            placeholder="teacher@example.com",
-            key="teacher_login_email",
-        )
-        teacher_pass = st.text_input("Enter your password", type="password", placeholder="Enter your password", key="teacher_login_password")
-        with st.container(key="teacher_auth_actions"):
-            btnc1, btnc2, btnc3 = st.columns(3, gap="medium")
-            with btnc1:
-                if st.button("Login", type="primary", icon=":material/passkey:", width="stretch"):
-                    teacher = teacher_login(teacher_email, teacher_pass)
-                    if teacher:
-                        st.session_state.teacher_data = teacher
-                        st.rerun()
-                    st.error("Invalid email or password.")
-            with btnc2:
-                if st.button("Register instead", type="secondary", icon=":material/person_add:", width="stretch"):
-                    st.session_state.teacher_login_type = "register"
-                    st.rerun()
-            with btnc3:
-                if st.button(
-                    "Forgot password?",
-                    key="open_teacher_password_reset",
-                    icon=":material/lock_reset:",
-                    type="tertiary",
-                    width="stretch",
-                ):
-                    _teacher_forgot_password_dialog()
-
-    render_footer()
 
 def teacher_screen_register():
-    _teacher_auth_styles()
-    with st.container(key="teacher_auth_panel"):
-        with st.container(key="teacher_auth_header"):
-            c1, c2 = st.columns([3, 1], vertical_alignment="center", gap="large")
-            with c1:
-                show_html("teacher/auth_logo.html", logo_url=LOGO_DATA_URI)
-            with c2:
-                if st.button("Back to Home", type="secondary", key="register_back_home"):
-                    st.session_state["login_type"] = None
-                    st.session_state["teacher_login_type"] = "login"
-                    st.session_state.pop("current_teacher_tab", None)
-                    st.rerun()
-
-        _teacher_auth_hero(
-            "Create your teacher account",
-            "Set up your workspace to take attendance and manage your classes.",
-        )
-
-    with st.container(key="teacher_auth_fields"):
-        username_col, name_col = st.columns(2, gap="medium")
-        with username_col:
-            teacher_username = st.text_input("Enter a username", placeholder="@abhishekh", key="teacher_register_username")
-        with name_col:
-            teacher_name = st.text_input("Enter your name", placeholder="Abhishekh Kumar Tiwari", key="teacher_register_name")
-        teacher_email = st.text_input(
-            "Enter your email address",
-            placeholder="teacher@example.com",
-            key="teacher_register_email",
-        )
-        password_col, confirm_col = st.columns(2, gap="medium")
-        with password_col:
-            teacher_pass = st.text_input("Enter your password", type="password", placeholder="Enter your password", key="teacher_register_password")
-        with confirm_col:
-            teacher_pass_confirm = st.text_input("Confirm your password", type="password", placeholder="Confirm your password", key="teacher_register_password_confirm")
-
-        with st.container(key="teacher_auth_actions"):
-            btnc1, btnc2 = st.columns(2, gap="medium")
-            with btnc1:
-                if st.button("Register now", type="primary", icon=":material/passkey:", width="stretch"):
-                    success, message = register_teacher(
-                        teacher_username,
-                        teacher_name,
-                        teacher_email,
-                        teacher_pass,
-                        teacher_pass_confirm,
-                    )
-                    if success:
-                        st.session_state.teacher_registration_message = message
-                        st.session_state.teacher_login_type = "login"
-                        st.rerun()
-                    else:
-                        st.error(message)
-
-            with btnc2:
-                if st.button("Log in instead", type="secondary", icon=":material/passkey:", width="stretch"):
-                    st.session_state.teacher_login_type = "login"
-                    st.rerun()
-
-    render_footer()
+    _teacher_form(register=True)
 
   
 

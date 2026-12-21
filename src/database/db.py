@@ -3,6 +3,20 @@ from src.database.config import supabase
 import bcrypt
 
 
+def update_student_face_embedding(student_id, face_embedding):
+    """Persist the verified replacement on the current student's existing record."""
+    if len(face_embedding) != 128:
+        raise ValueError("A valid face profile is required.")
+    response = (
+        supabase.table("students")
+        .update({"face_embedding": face_embedding})
+        .eq("student_id", student_id)
+        .select("student_id")
+        .execute()
+    )
+    return bool(response.data)
+
+
 def hash_pass(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 

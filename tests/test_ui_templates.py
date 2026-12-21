@@ -1,4 +1,4 @@
-"""Checks for the shared Snap Class templates and static entry points."""
+"""Checks for the shared SmartClass templates and static entry points."""
 
 from html import unescape
 from io import BytesIO
@@ -32,20 +32,26 @@ class UITemplateTests(TestCase):
         with self.assertRaises(UndefinedError):
             render_html("student/welcome.html", student_name=name)
 
-    def test_player_keeps_speech_text_inside_json(self):
-        chunks = ['One "quote"', "</script> & more", "Unicode ✓"]
-        html = render_html("shared/tts_player.html", button_id="test", chunks=chunks)
-        self.assertEqual(html.count("</script>"), 1)
-        line = next(line for line in html.splitlines() if "const speechChunks =" in line)
-        self.assertEqual(json.loads(line.split("=", 1)[1].rstrip(";")), chunks)
+    def test_player_uses_static_markup_and_a_live_status(self):
+        html = (UI_DIR / "shared/tts_player.html").read_text(encoding="utf-8")
+        script = (UI_DIR / "shared/tts_player.js").read_text(encoding="utf-8")
+        self.assertNotIn("<script", html)
+        self.assertNotIn("{{", html)
+        self.assertIn('role="status"', html)
+        self.assertNotIn("innerHTML", script)
 
-    def test_question_palette_and_monitor(self):
-        html = render_html("live_test/question_palette.html", question_count=3)
-        self.assertEqual(html.count("data-question-index="), 3)
-        self.assertIn('data-question-index="0"', html)
-        self.assertIn("Q3", html)
-        monitor = (UI_DIR / "live_test_monitor" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("streamlit:componentReady", monitor)
+    def test_examspace_component_assets(self):
+        component = UI_DIR / "live_test_monitor"
+        html = (component / "index.html").read_text(encoding="utf-8")
+        for filename in ("exam.js", "exam.css"):
+            self.assertIn(filename, html)
+            self.assertTrue((component / filename).is_file())
+        script = (component / "exam.js").read_text(encoding="utf-8")
+        self.assertIn('message("componentReady"', script)
+        self.assertIn('from "./monitor.js"', script)
+        self.assertTrue((component / "monitor.js").is_file())
+        self.assertIn('id="grid"', html)
+        self.assertIn('id="preview"', html)
 
     def test_exam_entry_and_shared_test_link(self):
         self.assertEqual(HTML_PATH, UI_DIR / "exam-platform" / "index.html")

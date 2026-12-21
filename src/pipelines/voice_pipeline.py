@@ -34,8 +34,8 @@ def _load_voice_dependencies():
         from resemblyzer import VoiceEncoder, preprocess_wav
     except ModuleNotFoundError as error:
         raise RuntimeError(
-            "Voice features require librosa and resemblyzer. "
-            "Install them with `python -m pip install librosa resemblyzer`."
+            "Voice dependencies are missing. From the SmartClass folder, "
+            "run `python -m pip install -r requirements.txt`."
         ) from error
     return librosa, VoiceEncoder, preprocess_wav
 

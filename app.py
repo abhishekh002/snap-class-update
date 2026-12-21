@@ -11,15 +11,10 @@ if project_root_text in sys.path:
     sys.path.remove(project_root_text)
 sys.path.insert(0, project_root_text)
 
-from src.ui import show_css
 from src.screens.home_screen import home_screen
-from src.screens.teacher_screen import teacher_screen
-from src.screens.student_screen import student_screen
-from src.components.dialog_ai_chat import ai_chat_screen
 
-from src.components.dialog_auto_enroll import auto_enroll_dialog
-PAGE_ICON_PATH = Path(__file__).resolve().parent / "src" / "assets" / "page-icon.png"
-load_dotenv(Path(__file__).resolve().parent / ".env")
+PAGE_ICON_PATH = PROJECT_ROOT / "src" / "assets" / "page-icon.png"
+load_dotenv(PROJECT_ROOT / ".env")
 
 
 def main():
@@ -43,7 +38,10 @@ def main():
         st.session_state["teacher_login_type"] = "login"
         st.session_state["teacher_data"] = None
 
+    # Keep the entry screen independent of the AI, database and recognition clients.
     if st.session_state.get("smartclass_page") == "ai":
+        from src.components.dialog_ai_chat import ai_chat_screen
+
         ai_chat_screen(
             initial_prompt=st.session_state.get("smartclass_ai_initial_prompt"),
             audience=st.session_state.get("smartclass_ai_audience"),
@@ -52,11 +50,13 @@ def main():
     else:
         match st.session_state['login_type']:
             case 'teacher':
+                from src.screens.teacher_screen import teacher_screen
+
                 teacher_screen()
-                if st.session_state.get("teacher_data") is None:
-                    show_css("teacher/auth_layout.css")
 
             case 'student':
+                from src.screens.student_screen import student_screen
+
                 student_screen()
 
             case None:
@@ -70,5 +70,9 @@ def main():
             st.rerun()
         student_data = st.session_state.get("student_data")
         if isinstance(student_data, dict) and student_data.get("student_id") is not None:
+            from src.components.dialog_auto_enroll import auto_enroll_dialog
+
             auto_enroll_dialog(join_code)
+
+
 main()

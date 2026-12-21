@@ -3,10 +3,37 @@ from datetime import datetime, timedelta, timezone
 import streamlit as st
 
 from src.database.config import get_supabase_admin_client
+from src.pipelines.exam_identity import verify_exam_face
 from src.telegram_alerts import notify_live_test_published
 
 
 MAX_THEORY_ANSWER_CHARS = 12000
+_SCHEDULE_FIELDS = (
+    "id,note_id,subject_id,title,topics,scheduled_start,scheduled_end,duration_minutes,"
+    "results_published,show_mcq_correct_answers"
+)
+_ATTEMPT_FIELDS = (
+    "test_id,status,started_at,submitted_at,score,cancel_reason,answers,"
+    "final_marks,grading_status,results_published"
+)
+
+
+def _batches(ids):
+    """Keep PostgREST filter URLs short, including when IDs are UUIDs."""
+    unique = list(dict.fromkeys(ids))
+    for offset in range(0, len(unique), 80):
+        yield unique[offset:offset + 80]
+
+
+def _pages(build_query):
+    """Use a new ordered query per page. PostgREST appends range parameters in place."""
+    offset = 0
+    while True:
+        rows = build_query().range(offset, offset + 499).execute().data or []
+        yield from rows
+        if len(rows) < 500:
+            return
+        offset += len(rows)
 
 
 def _now() -> datetime:
@@ -28,16 +55,16 @@ def _student_id(student_id: int | str) -> str:
     return str(student_id)
 
 
-def _student_enrolled(client, student_id: str, subject_id: str) -> bool:
+def _student_enrollment(client, student_id: str, subject_id: str, *, with_code=False) -> dict | None:
     response = (
         client.table("subject_students")
-        .select("student_id")
+        .select("student_id,subjects(subject_code)" if with_code else "student_id")
         .eq("student_id", student_id)
         .eq("subject_id", subject_id)
         .limit(1)
         .execute()
     )
-    return bool(response.data)
+    return response.data[0] if response.data else None
 
 
 def _get_test(test_id: str, client=None) -> dict:
@@ -215,38 +242,35 @@ def create_live_test(
     return response.data[0]
 
 
-def get_teacher_live_tests(note_id: str | None, subject_id: int | str | None = None) -> list[dict]:
+def get_teacher_live_tests(*, note_id=None, subject_id=None) -> list[dict]:
+    """Return lightweight schedules for this teacher, optionally scoped to one source."""
     teacher_id = _teacher_id()
     client = get_supabase_admin_client()
-    query = (
-        client.table("course_live_tests")
-        .select("id,note_id,subject_id,teacher_id,title,topics,scheduled_start,scheduled_end,duration_minutes,created_at,questions,results_published,results_published_at,show_mcq_correct_answers")
-        .eq("teacher_id", teacher_id)
-    )
-    if note_id is None:
-        query = query.is_("note_id", "null")
-        if subject_id is not None:
-            query = query.eq("subject_id", str(subject_id))
-    else:
-        query = query.eq("note_id", str(note_id))
-    response = query.order("scheduled_start").execute()
-    return response.data or []
+
+    def schedule_query():
+        query = client.table("course_live_tests").select(_SCHEDULE_FIELDS).eq("teacher_id", teacher_id)
+        if note_id is not None:
+            query = query.eq("note_id", str(note_id))
+        elif subject_id is not None:
+            query = query.eq("subject_id", str(subject_id)).is_("note_id", "null")
+        return query.order("scheduled_start").order("id")
+
+    return list(_pages(schedule_query))
 
 
-def get_teacher_live_test_attempts(test_id: str) -> list[dict]:
+def get_teacher_live_test_review(test_id: str) -> tuple[dict, list[dict]]:
+    """Only fetch the question set, submissions and names when a review is open."""
     teacher_id = _teacher_id()
     client = get_supabase_admin_client()
     test = _get_test(test_id, client)
     if str(test["teacher_id"]) != teacher_id:
         raise PermissionError("You can only view results for your own live tests.")
-    response = (
+    attempts = list(_pages(lambda: (
         client.table("course_live_test_attempts")
         .select("id,student_id,status,started_at,submitted_at,score,answers,cancel_reason,ai_evaluations,final_marks,grading_status,results_published")
         .eq("test_id", test_id)
-        .order("started_at")
-        .execute()
-    )
-    attempts = response.data or []
+        .order("started_at").order("id")
+    )))
     questions = test.get("questions", [])
     for attempt in attempts:
         answers = _normalize_answers(questions, attempt.get("answers"))
@@ -257,18 +281,18 @@ def get_teacher_live_test_attempts(test_id: str) -> list[dict]:
             if _question_type(question) == "mcq" else 0.0
             for question, answer in zip(questions, answers)
         )
-    ids = [attempt["student_id"] for attempt in attempts]
-    if ids:
+    names = {}
+    for batch in _batches(attempt["student_id"] for attempt in attempts):
         students = (
             client.table("students")
             .select("student_id,name")
-            .in_("student_id", ids)
+            .in_("student_id", batch)
             .execute()
         ).data or []
-        names = {str(row["student_id"]): row.get("name", "Student") for row in students}
-        for attempt in attempts:
-            attempt["student_name"] = names.get(str(attempt["student_id"]), "Student")
-    return attempts
+        names.update((str(row["student_id"]), row.get("name", "Student")) for row in students)
+    for attempt in attempts:
+        attempt["student_name"] = names.get(str(attempt["student_id"]), "Student")
+    return test, attempts
 
 
 def get_student_live_tests(
@@ -277,32 +301,91 @@ def get_student_live_tests(
 ) -> list[dict]:
     student_id = _student_id(student_id)
     client = get_supabase_admin_client()
-    if not _student_enrolled(client, student_id, str(subject_id)):
+    if not _student_enrollment(client, student_id, str(subject_id)):
         return []
-    query = (
-        client.table("course_live_tests")
-        .select("id,note_id,subject_id,title,topics,scheduled_start,scheduled_end,duration_minutes,questions,results_published,show_mcq_correct_answers")
-        .eq("subject_id", str(subject_id))
+
+    def schedule_query():
+        query = client.table("course_live_tests").select(_SCHEDULE_FIELDS).eq("subject_id", str(subject_id))
+        if note_id is None:
+            query = query.is_("note_id", "null")
+        else:
+            query = query.eq("note_id", str(note_id))
+        return query.order("scheduled_start").order("id")
+
+    tests = list(_pages(schedule_query))
+    return _student_schedule(client, student_id, tests, active_attempt_ids)
+
+
+def get_student_live_test_groups(student_id: int | str) -> list[tuple[str, list[dict]]]:
+    """Only read tests in the signed-in student's courses. No per-note queries."""
+    student_id = _student_id(student_id)
+    client = get_supabase_admin_client()
+    enrollments = _pages(lambda:
+        client.table("subject_students")
+        .select("subject_id,subjects(name)")
+        .eq("student_id", student_id)
+        .order("subject_id")
     )
-    if note_id is None:
-        query = query.is_("note_id", "null")
-    else:
-        query = query.eq("note_id", str(note_id))
-    response = query.order("scheduled_start").execute()
-    tests = response.data or []
+    subjects = {
+        str(row["subject_id"]): (row.get("subjects") or {}).get("name") or "Course"
+        for row in enrollments
+    }
+    tests = []
+    for batch in _batches(subjects):
+        tests.extend(_pages(lambda ids=batch: (
+            client.table("course_live_tests").select(_SCHEDULE_FIELDS)
+            .in_("subject_id", ids).order("scheduled_start").order("id")
+        )))
     if not tests:
         return []
-    attempts = (
-        client.table("course_live_test_attempts")
-        .select("test_id,status,started_at,submitted_at,score,cancel_reason,answers,final_marks,grading_status,results_published")
-        .eq("student_id", student_id)
-        .in_("test_id", [test["id"] for test in tests])
-        .execute()
-    ).data or []
-    attempts_by_test = {attempt["test_id"]: attempt for attempt in attempts}
+
+    # Only titles used as group headings are needed here, never note bodies or files.
+    notes = []
+    note_ids = (test["note_id"] for test in tests if test.get("note_id") is not None)
+    for batch in _batches(note_ids):
+        rows = (client.table("course_notes").select("id,subject_id,title,created_at")
+                .in_("id", batch).execute().data or [])
+        notes.extend(row for row in rows if str(row["subject_id"]) in subjects)
+    notes.sort(key=lambda row: row.get("created_at") or "", reverse=True)
+    groups = {}
+    for note in notes:
+        key = (str(note["subject_id"]), str(note["id"]))
+        groups[key] = (f"{subjects[key[0]]} · {note.get('title') or 'Course note'}", [])
+    for subject_id, name in subjects.items():
+        groups[(subject_id, None)] = (f"{name} · Standalone tests", [])
+
+    selected = []
+    for test in tests:
+        note_id = test.get("note_id")
+        key = (str(test["subject_id"]), str(note_id) if note_id is not None else None)
+        if key in groups:
+            groups[key][1].append(test)
+            selected.append(test)
+    _student_schedule(client, student_id, selected)
+    return [(label, items) for label, items in groups.values() if items]
+
+
+def _student_schedule(client, student_id, tests, active_attempt_ids=None):
+    """Attach only this student's attempts, fetching questions for released results only."""
+    attempts_by_test = {}
+    for batch in _batches(test["id"] for test in tests):
+        rows = (client.table("course_live_test_attempts").select(_ATTEMPT_FIELDS)
+                .eq("student_id", student_id).in_("test_id", batch).execute().data or [])
+        attempts_by_test.update((row["test_id"], row) for row in rows)
+
+    released = [
+        key for key, row in attempts_by_test.items()
+        if row.get("status") == "submitted" and row.get("results_published")
+    ]
+    released_questions = {}
+    for batch in _batches(released):
+        rows = (client.table("course_live_tests").select("id,questions")
+                .in_("id", batch).execute().data or [])
+        released_questions.update((row["id"], row["questions"]) for row in rows)
+
     now = _now()
     for test in tests:
-        questions = test.pop("questions", [])
+        test.pop("questions", None)
         start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
         end = live_test_deadline(test)
         test["ends_at"] = end.isoformat()
@@ -323,12 +406,13 @@ def get_student_live_tests(
                 .eq("test_id", test["id"])
                 .eq("student_id", student_id)
                 .eq("status", "in_progress")
-                .select("test_id,status,started_at,submitted_at,score,cancel_reason,answers,final_marks,grading_status,results_published")
+                .select(_ATTEMPT_FIELDS)
                 .execute()
             )
             attempt = expired.data[0] if expired.data else attempt
 
         if attempt and attempt.get("status") == "submitted" and attempt.get("results_published"):
+            questions = released_questions.get(test["id"], [])
             answers = _normalize_answers(questions, attempt.get("answers"))
             final_marks = attempt.get("final_marks") or []
             result_questions = []
@@ -365,31 +449,15 @@ def get_student_live_tests(
     return tests
 
 
-def get_student_live_test_subjects(student_id: int | str) -> list[dict]:
+def begin_live_test(test_id: str, student_id: int | str, camera_frame: str) -> dict:
     student_id = _student_id(student_id)
-    client = get_supabase_admin_client()
-    response = (
-        client.table("subject_students")
-        .select("subject_id,subjects(name,subject_code)")
-        .eq("student_id", student_id)
-        .execute()
-    )
-    subjects = []
-    for enrollment in response.data or []:
-        subject = enrollment.get("subjects") or {}
-        subjects.append({
-            "subject_id": enrollment["subject_id"],
-            "subject_name": subject.get("name", "Course"),
-            "subject_code": subject.get("subject_code", ""),
-        })
-    return subjects
-
-
-def begin_live_test(test_id: str, student_id: int | str) -> dict:
-    student_id = _student_id(student_id)
+    # Apply the same gate on every start and resume, before accessing questions
+    # or creating an attempt. The browser cannot supply the reference profile.
+    verify_exam_face(st.session_state["student_data"].get("face_embedding"), camera_frame)
     client = get_supabase_admin_client()
     test = _get_test(test_id, client)
-    if not _student_enrolled(client, student_id, str(test["subject_id"])):
+    enrollment = _student_enrollment(client, student_id, str(test["subject_id"]), with_code=True)
+    if not enrollment:
         raise PermissionError("You are not enrolled in this course.")
     start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
     end = live_test_deadline(test)
@@ -455,6 +523,8 @@ def begin_live_test(test_id: str, student_id: int | str) -> dict:
         "questions": safe_questions,
         "ends_at": attempt_end.isoformat(),
         "title": test["title"],
+        "course_code": (enrollment.get("subjects") or {}).get("subject_code") or f"Course {test['subject_id']}",
+        "server_time": _now().isoformat(),
         "topics": test.get("topics", []),
     }
 
@@ -463,7 +533,7 @@ def save_live_test_progress(test_id: str, student_id: int | str, answers: list) 
     student_id = _student_id(student_id)
     client = get_supabase_admin_client()
     test = _get_test(test_id, client)
-    if not _student_enrolled(client, student_id, str(test["subject_id"])):
+    if not _student_enrollment(client, student_id, str(test["subject_id"])):
         raise PermissionError("You are not enrolled in this course.")
     attempt_response = (
         client.table("course_live_test_attempts")
@@ -509,7 +579,7 @@ def finish_live_test(
         raise ValueError("Invalid live test result status.")
     client = get_supabase_admin_client()
     test = _get_test(test_id, client)
-    if not _student_enrolled(client, student_id, str(test["subject_id"])):
+    if not _student_enrollment(client, student_id, str(test["subject_id"])):
         raise PermissionError("You are not enrolled in this course.")
     attempt_response = (
         client.table("course_live_test_attempts")

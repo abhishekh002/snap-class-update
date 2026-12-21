@@ -1,16 +1,23 @@
-.st-key-student_registration_panel {
-    box-sizing:border-box;
-    width:min(1000px,calc(100% - 2rem));
-    margin:1rem auto;
-    padding:1.25rem !important;
-    border-color:#ded7c8 !important;
-    border-radius:12px !important;
-    background:#fffdf8;
-    box-shadow:0 8px 24px rgba(49,61,49,.05);
-}
-.st-key-student_voice_enrollment {
-    margin: 1rem 0 .5rem;
-    border-color: #ded7c8 !important;
-    border-radius: 10px !important;
-    background: #f8f5ed;
-}
+.stApp [data-testid="stMainBlockContainer"]:has(.st-key-student_registration_panel){max-width:1120px}
+.stApp .st-key-student_registration_panel {background:var(--nx-card);padding:clamp(17px,2.4vw,30px);border:1px solid var(--nx-line);border-radius:24px;box-shadow:var(--nx-shadow);gap:24px}
+.nx-register-heading {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--nx-line)}
+.stApp .nx-register-heading h1 {font-size:26px}
+.stApp .nx-register-heading p {font-size:14px}
+.nx-steps {display:flex;gap:9px;flex-wrap:wrap}
+.nx-steps span {display:flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;border-radius:30px;background:#10132b;font:600 12px var(--nx-font);color:var(--nx-ink);border:1px solid var(--nx-line)}
+.nx-steps b {display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#ff7a6622;color:var(--nx-coral)}
+.nx-steps span:nth-child(2) b {background:#9b7bff22;color:#c5b3ff}
+.nx-steps span:last-child b {background:#ffc15a22;color:var(--nx-amber)}
+.stApp .st-key-nx_register_grid {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px;align-items:start}
+.st-key-nx_register_grid>[data-testid="stLayoutWrapper"]{min-width:0}
+.stApp :is(.st-key-nx_register_photo,.st-key-nx_register_fields,.st-key-student_voice_enrollment) {padding:20px;border-radius:20px;border:1px solid var(--nx-line);background:var(--nx-inset);gap:16px}
+.stApp .st-key-nx_register_photo {padding:16px}
+.nx-voice-label {display:flex;align-items:center;gap:10px;font:600 15px var(--nx-font)}
+.nx-voice-label span {font-size:12px;border-radius:20px;background:#ffc15a1a;color:var(--nx-amber);padding:4px 9px}
+.stApp .st-key-nx_register_photo img {width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:14px;background:var(--nx-bg)}
+.nx-reg-tips strong {color:var(--nx-coral)}
+.stApp .nx-reg-tips ul {margin:8px 0 0;padding-left:18px}
+.stApp .nx-reg-tips li {color:var(--nx-muted);font-size:14px}
+.stApp .st-key-student_voice_enrollment {background:var(--nx-card);padding:15px;gap:8px}
+.stApp .st-key-nx_register_fields .stButton button {min-height:46px}
+@media(max-width:760px){.stApp .st-key-nx_register_grid {grid-template-columns:1fr}.stApp :is(.st-key-nx_register_photo,.st-key-nx_register_fields){padding:14px}.stApp .st-key-nx_register_photo img {max-height:190px}}

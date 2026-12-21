@@ -1,4 +1,4 @@
-"""Shared templates and assets for the Snap Class interface."""
+"""Shared templates and assets for the SmartClass interface."""
 
 from pathlib import Path
 
@@ -31,3 +31,26 @@ def show_html(template: str, **values) -> None:
 
 def show_css(stylesheet: str) -> None:
     show_html("shared/stylesheet.html", stylesheet=stylesheet)
+
+
+def midnight(view: str) -> None:
+    """Apply the Nexus UI to portal screens and reuse the scroll-aware sunset controller."""
+    import streamlit as st
+
+    # Keep the same CSS mounted while Streamlit replaces the previous screen.
+    sheets = (
+        "shared/midnight.css", "home/layout.css", "shared/dashboard.css",
+        "student/sign_in.css", "student/registration.css", "student/dashboard.css",
+        "teacher/auth.css", "teacher/dashboard.css", "teacher/attendance.css",
+        "teacher/course_notes.css",
+    )
+    st.html("<style>" + "\n".join(map(read_asset, sheets)) + "</style>")
+    st.html(render_html("shared/sunset_controller.html", view=view), unsafe_allow_javascript=True)
+
+
+def portal_bar(back_key: str, back_action) -> None:
+    import streamlit as st
+
+    with st.container(key="nx_bar", horizontal=True, vertical_alignment="center", wrap=False):
+        st.markdown(render_html("shared/brand.html"), unsafe_allow_html=True, width="content")
+        st.button("Back to Home", key=back_key, icon=":material/chevron_left:", on_click=back_action)

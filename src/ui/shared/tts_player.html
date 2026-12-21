@@ -1,68 +1,28 @@
 <style>
-body { margin: 0; font-family: sans-serif; }
 button {
-    min-height: 40px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 999px;
-    background: #385844;
-    color: white;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:40px; padding:0 16px; border:0; border-radius:999px;
+    background:#385844; color:white; font:600 15px "Segoe UI",sans-serif;
+    cursor:pointer;
 }
-button:hover { background: #294a36; }
-button:focus-visible { outline: 3px solid rgba(185,116,83,.55); outline-offset: 2px; }
+button:hover { background:#294a36; }
+button:focus-visible { outline:3px solid #818cf8; outline-offset:-3px; }
+button:disabled { cursor:default; opacity:.7; }
+button.studio {
+    min-height:36px; box-sizing:border-box; width:100%; padding:0 6px; font:600 13px Geist,"Segoe UI",sans-serif;
+    background:#1a1d3a; color:#dfd4ff; border:1px solid #ffffff26;
+}
+button.studio:hover { background:#29264c; border-color:#9b7bff; }
+button.studio:focus-visible { outline-color:#ffc15a; }
+button.studio:before {
+    content:""; width:17px; height:17px;
+    background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b49bff' stroke-width='1.8'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E");
+}
+button.studio[aria-pressed=true]:before { background:#b49bff; width:10px; height:10px; }
+button[data-error] { background:#ffedd5; color:#7c2d12; }
+button.studio[data-error]:before { display:none; }
+span { font:14px "Segoe UI",sans-serif; }
+.studio + span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 </style>
-<button id="{{ button_id }}" type="button" aria-pressed="false">▶ Play</button>
-<span id="{{ button_id }}_status" aria-live="polite"></span>
-<script>
-const speechChunks = {{ chunks | tojson }};
-const button = document.getElementById("{{ button_id }}");
-const status = document.getElementById("{{ button_id }}_status");
-let isPlaying = false;
-let chunkIndex = 0;
-const resetButton = () => {
-    isPlaying = false;
-    button.setAttribute("aria-pressed", "false");
-    button.textContent = "▶ Play";
-};
-const speakNextChunk = () => {
-    if (!isPlaying) return;
-    if (chunkIndex >= speechChunks.length) {
-        resetButton();
-        status.textContent = "Finished.";
-        return;
-    }
-    const utterance = new SpeechSynthesisUtterance(speechChunks[chunkIndex++]);
-    utterance.rate = 1.0;
-    utterance.onstart = () => { status.textContent = "Speaking..."; };
-    utterance.onend = speakNextChunk;
-    utterance.onerror = (event) => {
-        resetButton();
-        status.textContent = event.error === "canceled" || event.error === "interrupted"
-            ? "Stopped."
-            : "Speech error: " + event.error;
-    };
-    window.speechSynthesis.speak(utterance);
-};
-button.addEventListener("click", () => {
-    if (!("speechSynthesis" in window)) {
-        status.textContent = "Speech is unavailable in this browser.";
-        return;
-    }
-    if (isPlaying) {
-        window.speechSynthesis.cancel();
-        resetButton();
-        status.textContent = "Stopped.";
-        return;
-    }
-    window.speechSynthesis.cancel();
-    chunkIndex = 0;
-    isPlaying = true;
-    button.setAttribute("aria-pressed", "true");
-    button.textContent = "⏹ Stop";
-    status.textContent = "Starting speech...";
-    speakNextChunk();
-});
-</script>
+<button type="button" aria-pressed="false" aria-describedby="speech-status">Listen</button>
+<span id="speech-status" role="status" aria-live="polite"></span>

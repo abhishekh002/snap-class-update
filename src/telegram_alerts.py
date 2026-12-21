@@ -57,7 +57,7 @@ def notify_live_test_published(
         if len(topic_text) > 3300:
             topic_text = topic_text[:3299] + "…"
         text = (
-            f"New Snap-Class live test: {heading}\n"
+            f"New SmartClass live test: {heading}\n"
             f"Starts: {start:%d %b %Y, %I:%M %p} IST (India)\n"
             f"Duration: {duration_minutes} minutes"
         )

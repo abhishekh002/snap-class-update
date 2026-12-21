@@ -1,38 +1,19 @@
-.stApp [data-testid="stMainBlockContainer"] {
-    box-sizing:border-box;
-    max-width:1320px !important;
-}
-.st-key-student_learning_journey {
-    box-sizing: border-box;
-    width: min(1280px,calc(100% - 2rem));
-    margin: 1.25rem auto 1rem;
-    padding: 22px 28px 18px;
-    border: 1px solid #ded7c8;
-    border-radius: 16px;
-    background: #fffdf8;
-    box-shadow: 0 8px 24px rgba(49,61,49,.05);
-}
-.st-key-student_dashboard_header { width:100%; margin-bottom:.5rem; }
-.st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { align-items:center; }
-.st-key-student_dashboard_header img[alt="Nexusclass AI"] {
-    display:block; width:min(400px,100%); height:auto;
-}
-.st-key-student_dashboard_header [data-testid="stColumn"]:has(button) {
-    display:flex; justify-content:flex-end;
-}
-.st-key-student_top_ai_btn button {
-    background: #385844 !important;
-    border-color: #385844 !important;
-    color: #fffefa !important;
-    border-radius:9px !important;
-}
-.st-key-student_dashboard_nav {
-    box-sizing:border-box;
-    width:min(1216px,calc(100% - 2rem));
-    margin-inline:auto;
-}
-@media (max-width:640px) {
-    .st-key-student_learning_journey { margin:.75rem auto 1rem; padding:16px; border-radius:12px; }
-    .st-key-student_dashboard_header img[alt="Nexusclass AI"] { width:min(300px,100%); }
-    .st-key-student_dashboard_header [data-testid="stHorizontalBlock"] { gap:.5rem; }
-}
+.stApp .nx-profile.nx-student {flex-direction:column;align-items:start;gap:12px}
+.stApp .st-key-nx_enrollment {align-items:center;justify-content:space-between}
+.stApp .st-key-nx_enrollment p {color:var(--nx-muted);margin:0;font-size:14px}
+.st-key-nx_enrollment>[data-testid="stElementContainer"]:first-child {width:auto;flex:1}
+.stApp [class*="st-key-nx_course_"] [data-testid="stPopover"] button {background:transparent;color:var(--nx-muted);border:0;padding:0;min-height:24px}
+.stApp [class*="st-key-nx_course_"] [data-testid="stPopover"] button p {font-size:13px}
+.stApp [class*="st-key-nx_settings_"] .stMarkdown p {color:var(--nx-muted)}
+.stApp .nx-field-row {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.nx-field strong {display:block;margin-top:4px;font-size:16px;overflow-wrap:anywhere}
+.stApp :is(.st-key-nx_face_actions,.st-key-nx_voice_actions) {background:var(--nx-inset);padding:12px 16px;border-radius:14px;border:1px solid var(--nx-line);align-items:center}
+:is(.st-key-nx_face_actions,.st-key-nx_voice_actions)>[data-testid="stElementContainer"]:first-child {flex:1;min-width:min(220px,100%)}
+.stApp :is(.st-key-nx_face_actions,.st-key-nx_voice_actions) .stButton button {min-height:36px;padding:8px 14px}
+.stApp .st-key-nx_learning_tabs {gap:8px}
+.stApp .st-key-nx_learning_tabs .stButton button {border-radius:12px;min-height:38px;padding:8px 14px;color:var(--nx-muted);background:var(--nx-card)}
+.stApp .st-key-nx_learning_tabs .stButton button[kind="primary"] {border:1px solid var(--nx-violet);background:#9b7bff26;color:var(--nx-ink)}
+.stApp [class*="st-key-student_assessment_"]>[data-testid="stLayoutWrapper"] {flex:1;min-width:min(240px,100%)}
+.stApp .st-key-nx_settings_account .stButton button {color:#ffa794;border-color:#ff7a6680}
+@media(max-width:960px){.stApp .nx-profile.nx-student{flex-direction:row;align-items:center}}
+@media(max-width:550px){.stApp .nx-field-row{grid-template-columns:1fr;gap:10px}.stApp .st-key-nx_face_actions {gap:9px}.st-key-nx_face_actions>[data-testid="stElementContainer"]:first-child {flex-basis:100%}}

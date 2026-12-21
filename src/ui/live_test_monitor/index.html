@@ -1,738 +1,101 @@
 <!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>
-      body { font: 14px 'Open Sans', Arial, sans-serif; color: #121212; margin: 0; }
-      .box { border: 1px solid #dedede; border-radius: 4px; padding: 12px; background: #fff; }
-      /* Keep the camera decoding frames for AI checks, but never show its preview. */
-      video { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; z-index: -1; }
-      button { margin-top: 10px; padding: 9px 14px; border: 1px solid #ffe165; border-radius: 3px; background: #ffe165; color: #121212; font-weight: 700; cursor: pointer; }
-      button:disabled { opacity: .55; cursor: default; }
-      #status { margin: 8px 0 0; }
-      #status.is-loading { display:flex; align-items:center; gap:9px; }
-      #status.is-loading::before { content:""; width:15px; height:15px; flex:0 0 15px; border:2px solid #d7d7d7; border-top-color:#293b55; border-radius:50%; animation:status-spin .8s linear infinite; }
-      @keyframes status-spin { to { transform:rotate(360deg); } }
-      .exam-transition-overlay { position:fixed; inset:0; z-index:2147483645; display:grid; place-items:center; padding:24px; background:#fff; opacity:0; transition:opacity .22s ease; }
-      .exam-transition-overlay.visible { opacity:1; }
-      .exam-transition-overlay.leaving { opacity:0; pointer-events:none; }
-      .exam-transition-card { display:flex; align-items:center; gap:14px; padding:18px 22px; border:1px solid #e3e7ec; border-radius:14px; background:#fff; color:#172033; box-shadow:0 12px 34px #17203314; font:600 15px/1.4 Arial,sans-serif; }
-      .exam-transition-spinner { width:22px; height:22px; flex:0 0 22px; border:3px solid #e1e5ec; border-top-color:#4f46e5; border-radius:50%; animation:status-spin .75s linear infinite; }
-      #instructions { margin: 8px 0 0; color: #555; font-size: 12px; line-height: 1.45; }
-    </style>
-  </head>
-  <body>
-    <div class="box">
-      <video id="preview" autoplay muted playsinline></video>
-      <p id="status">Start the monitored test to enable your camera and microphone.</p>
-      <p id="instructions"><strong>Before you start:</strong> Choose <strong>Entire screen</strong>, allow camera and microphone, then click <strong>Continue in full screen</strong>. The questions open after the screen-share, camera, voice, and object checks pass. <strong>During the test:</strong> Stay in camera view and face the screen. Keep phones, books, and remotes away. Brief natural movement is okay, but sustained body movement or looking away can trigger warnings. Do not open other websites or switch tabs/apps; leaving the test, exiting full screen, or stopping screen share cancels immediately. Sustained looking away, speech, a prohibited object, leaving camera view, or another person can trigger three warnings; another disturbance after the third warning cancels the test.</p>
-      <button id="start">Share entire screen &amp; start test</button>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ExamSpace Live · Nexusclass AI</title>
+  <link rel="stylesheet" href="exam.css">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap">
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V5.5L12 2Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M10 2h4m-2 4V2m6 5 2-2m-8 5v4"/></symbol>
+    <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M6.5 18a6 6 0 0 1 11 0"/><circle cx="12" cy="9" r="3.5"/></symbol>
+  </svg>
+  <section id="entry" class="entrance">
+    <header class="bar"><div class="wrap">
+      <div class="heading"><span class="code">ExamSpace</span><b>Face verification</b></div>
+      <button id="back" class="light">← Student Space</button>
+    </div></header>
+    <main class="prepare">
+      <div class="pre-copy">
+        <span class="eyebrow">Monitored exam</span>
+        <h1 id="entry-title">Live test</h1>
+        <div class="meta"><span id="duration"></span><span>Full screen</span><span>Single attempt</span></div>
+        <ol>
+          <li><strong>Share your entire screen</strong><p>Choose Entire screen, then allow your camera and microphone.</p></li>
+          <li><strong>Verify your face</strong><p>Look at the camera in good light. A live frame will be compared with your registered face when you enter full screen.</p></li>
+          <li><strong>Begin your exam</strong><p id="timing">Your timer starts after the checks pass. The teacher’s closing time still applies.</p></li>
+        </ol>
+        <p class="rules">Stay in full screen and keep sharing. Leaving the exam or switching tabs cancels your attempt.</p>
+      </div>
+      <section class="card check">
+        <div id="camera"><svg class="portrait"><use href="#person"/></svg><video id="preview" autoplay muted playsinline hidden></video></div>
+        <div class="check-body">
+          <div class="identity"><strong id="identity-name"></strong><span class="pill" id="phase">Camera setup</span></div>
+          <p id="status" role="status" aria-live="polite">Keep only your face in view. Your camera preview will appear here.</p>
+          <button id="start" class="primary" disabled>Share entire screen</button>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <section id="exam" hidden>
+    <header class="bar"><div class="wrap">
+      <div class="heading"><span class="code" id="course"></span><b id="exam-title"></b></div>
+      <div class="actions">
+        <span id="strikes" class="pill green"><svg><use href="#shield"/></svg><span id="strike-text">0 / 3 Strikes</span></span>
+        <span class="pill clock" role="timer"><svg><use href="#timer"/></svg><span id="time">--:--</span></span>
+        <button id="submit" class="light">Submit Exam</button>
+      </div>
+    </div></header>
+    <main class="wrap workspace">
+      <section class="card stage" aria-label="Current question">
+        <div class="stage-top"><span class="eyebrow" id="counter"></span>
+          <button id="flag" aria-pressed="false"><svg><use href="#flag-icon"/></svg><span>Flag for Review</span></button>
+        </div>
+        <div id="content">
+          <h1 id="question" tabindex="-1"></h1>
+          <div id="answers" aria-labelledby="question"></div>
+          <p id="words" hidden></p>
+        </div>
+        <footer><button id="previous">← Previous</button>
+          <span id="save" role="status" aria-live="polite"></span>
+          <button id="next" class="primary">Save &amp; Next →</button>
+        </footer>
+      </section>
+      <aside>
+        <section class="card profile">
+          <div id="thumbnail"></div>
+          <div><span class="pill green">Proctor Active</span><strong id="student"></strong>
+            <span class="small">Face verified · Full screen</span></div>
+        </section>
+        <nav class="card navigator" aria-label="Questions">
+          <div class="nav-title"><h2>Question Navigator</h2><span id="position"></span></div>
+          <div id="grid"></div>
+          <div class="legend">
+            <span><i class="done"></i>Answered</span><span><i class="current"></i>Current</span><span><i class="flagged"></i>Flagged</span>
+          </div>
+        </nav>
+      </aside>
+    </main>
+    <p id="warning" role="alert" hidden></p>
+    <div id="save-failed" role="alert" hidden><span id="problem"></span><button id="retry-save">Retry save</button></div>
+    <dialog id="confirm" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Submit exam?</h2><p id="summary"></p>
+      <p>Once submitted, your answers are locked.</p>
+      <div class="actions"><button id="review">Keep working</button><button id="finish" class="primary">Submit Exam</button></div>
+    </dialog>
+  </section>
+
+  <section id="receipt" class="center" hidden>
+    <div class="card result"><svg><use href="#shield"/></svg><h1 id="outcome" tabindex="-1"></h1>
+      <p id="message" role="status"></p><button id="return" class="primary">Return to Student Space</button>
     </div>
-    <script type="module">
-      const video = document.getElementById("preview");
-      const status = document.getElementById("status");
-      const start = document.getElementById("start");
-      const setStatus = (message, loading = false) => {
-        status.textContent = message;
-        status.classList.toggle("is-loading", loading);
-      };
-      let transitionOverlay;
-      let transitionObserver;
-      let transitionFallbackTimer;
-      const hideParentTransition = () => {
-        if (transitionObserver) transitionObserver.disconnect();
-        transitionObserver = null;
-        if (transitionFallbackTimer && parentWindow) parentWindow.clearTimeout(transitionFallbackTimer);
-        transitionFallbackTimer = null;
-        if (!transitionOverlay) return;
-        transitionOverlay.classList.remove("visible");
-        transitionOverlay.classList.add("leaving");
-        const overlay = transitionOverlay;
-        transitionOverlay = null;
-        if (parentWindow) parentWindow.setTimeout(() => overlay.remove(), 240);
-        else overlay.remove();
-      };
-      const showParentTransition = (message, waitForExam = true) => {
-        if (!parentDocument || !parentWindow) return;
-        if (!transitionOverlay) {
-          transitionOverlay = parentDocument.createElement("div");
-          transitionOverlay.className = "exam-transition-overlay";
-          transitionOverlay.setAttribute("role", "status");
-          transitionOverlay.setAttribute("aria-live", "polite");
-          const card = parentDocument.createElement("div");
-          card.className = "exam-transition-card";
-          const spinner = parentDocument.createElement("span");
-          spinner.className = "exam-transition-spinner";
-          const label = parentDocument.createElement("span");
-          card.append(spinner, label);
-          transitionOverlay.appendChild(card);
-          parentDocument.body.appendChild(transitionOverlay);
-          parentWindow.requestAnimationFrame(() => transitionOverlay?.classList.add("visible"));
-        }
-        transitionOverlay.querySelector(".exam-transition-card span:last-child").textContent = message;
-        if (transitionObserver) transitionObserver.disconnect();
-        const examIsVisible = () => Boolean(parentDocument.querySelector(".st-key-live_test_fullscreen"));
-        const wasVisible = examIsVisible();
-        transitionObserver = new parentWindow.MutationObserver(() => {
-          const visible = examIsVisible();
-          if ((waitForExam && visible) || (!waitForExam && wasVisible && !visible)) hideParentTransition();
-        });
-        transitionObserver.observe(parentDocument.body, { childList: true, subtree: true });
-        if (transitionFallbackTimer) parentWindow.clearTimeout(transitionFallbackTimer);
-        transitionFallbackTimer = parentWindow.setTimeout(hideParentTransition, waitForExam ? 9000 : 4000);
-      };
-      let stream;
-      let recognizer;
-      let audioContext;
-      let audioAnalyser;
-      let audioCheckTimer;
-      let objectDetector;
-      let voiceActivitySince = null;
-      let landmarker;
-      let poseLandmarker;
-      let active = false;
-      let starting = false;
-      let submitting = false;
-      let stopped = false;
-      let motionTimer;
-      let countdownTimer;
-      let warningCount = 0;
-      let nextWarningAt = 0;
-      let warningMessage = "";
-      let warningExpiresAt = 0;
-      let displayStream;
-      let parentDocument;
-      let parentWindow;
-      let onPageVisibilityChange;
-      let onParentWindowBlur;
-      let onParentPageHide;
-      let onFullscreenChange;
-      let testEndAt = null;
-      let warningToast;
-      let warningToastTimer;
-      let timerPill;
-      let onParentTestSubmit;
-      let questionKeys = [];
-      let autosaveTimer;
-      let autosaveDebounceTimer;
-      let pendingQuestionAnswers = "";
-      let lastQuestionAnswers = "[]";
-      let readyForFullscreen = false;
-
-      const showWarning = message => {
-        if (!parentDocument) return;
-        if (!warningToast) {
-          warningToast = parentDocument.createElement("div");
-          warningToast.setAttribute("role", "alert");
-          Object.assign(warningToast.style, {
-            position: "fixed", top: "20px", left: "50%", transform: "translateX(-50%)",
-            zIndex: "2147483647", maxWidth: "min(680px, calc(100vw - 32px))",
-            padding: "14px 20px", borderRadius: "10px", background: "#fff3cd",
-            color: "#5b4300", border: "1px solid #e6c45c", boxShadow: "0 8px 30px #0003",
-            font: "600 16px/1.4 Arial, sans-serif", textAlign: "center"
-          });
-          parentDocument.body.appendChild(warningToast);
-        }
-        warningToast.textContent = message;
-        warningToast.hidden = false;
-        clearTimeout(warningToastTimer);
-        warningToastTimer = setTimeout(() => { if (warningToast) warningToast.hidden = true; }, 6000);
-      };
-
-      const send = (state, reason = "", answers = undefined) => window.parent.postMessage({
-        isStreamlitMessage: true,
-        type: "streamlit:setComponentValue",
-        value: { state, reason, answers, updated_at: Date.now() }
-      }, "*");
-
-      const stopMonitoring = () => {
-        stopped = true;
-        starting = false;
-        if (motionTimer) clearInterval(motionTimer);
-        if (countdownTimer) clearInterval(countdownTimer);
-        if (autosaveTimer) clearInterval(autosaveTimer);
-        if (autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer);
-        if (audioCheckTimer) clearInterval(audioCheckTimer);
-        if (audioContext && audioContext.state !== "closed") audioContext.close().catch(() => {});
-        if (recognizer) { try { recognizer.stop(); } catch (_) {} }
-        if (landmarker) { try { landmarker.close(); } catch (_) {} }
-        if (poseLandmarker) { try { poseLandmarker.close(); } catch (_) {} }
-        if (objectDetector) { try { objectDetector.close(); } catch (_) {} }
-        if (displayStream) displayStream.getTracks().forEach(track => track.stop());
-        if (stream) stream.getTracks().forEach(track => track.stop());
-        if (warningToast) warningToast.remove();
-        if (timerPill) timerPill.remove();
-        const orphanedTimerPill = parentDocument?.getElementById("live-test-timer-pill");
-        if (orphanedTimerPill) orphanedTimerPill.remove();
-        clearTimeout(warningToastTimer);
-        if (parentDocument) {
-          parentDocument.removeEventListener("input", updateQuestionPalette);
-          parentDocument.removeEventListener("change", updateQuestionPalette);
-          if (onPageVisibilityChange) parentDocument.removeEventListener("visibilitychange", onPageVisibilityChange);
-          if (onFullscreenChange) parentDocument.removeEventListener("fullscreenchange", onFullscreenChange);
-          if (onParentTestSubmit) parentDocument.removeEventListener("submit", onParentTestSubmit, true);
-          if (parentDocument.fullscreenElement) parentDocument.exitFullscreen().catch(() => {});
-        }
-        if (parentWindow) {
-          if (onParentWindowBlur) parentWindow.removeEventListener("blur", onParentWindowBlur);
-          if (onParentPageHide) parentWindow.removeEventListener("pagehide", onParentPageHide);
-        }
-        video.srcObject = null;
-      };
-
-      const reportDisturbance = reason => {
-        if (!active || stopped) return;
-        const now = Date.now();
-        if (now < nextWarningAt) return;
-        nextWarningAt = now + 6000;
-        if (warningCount < 3) {
-          warningCount += 1;
-          warningMessage = `Warning ${warningCount} of 3: ${reason}. Please face the test and remain silent.`;
-          warningExpiresAt = now + 6000;
-          setStatus(warningMessage);
-          showWarning(warningMessage);
-          return;
-        }
-        cancel(`${reason} continued after three warnings`);
-      };
-
-      const monitoringStatus = remaining => {
-        const countdown = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} remaining`;
-        if (Date.now() < warningExpiresAt) {
-          return `${warningMessage} · ${countdown}.`;
-        }
-        return `Live AI monitoring is on · ${countdown}. Entire screen is shared; stay in full screen. Sustained looking away and speech receive three warnings.`;
-      };
-
-      const cancel = (reason, state = "cancelled") => {
-        if ((!active && !starting) || stopped || submitting) return;
-        active = false;
-        starting = false;
-        stopMonitoring();
-        setStatus(state === "expired" ? "Test time is over." : `Test cancelled: ${reason}.`);
-        start.disabled = true;
-        send(state, reason);
-      };
-
-      const startMicrophoneActivityCheck = () => {
-        const AudioContextClass = parentWindow.AudioContext || parentWindow.webkitAudioContext;
-        if (!AudioContextClass || !stream) return;
-        try {
-          audioContext = new AudioContextClass();
-          audioAnalyser = audioContext.createAnalyser();
-          audioAnalyser.fftSize = 1024;
-          audioAnalyser.smoothingTimeConstant = 0.15;
-          audioContext.createMediaStreamSource(stream).connect(audioAnalyser);
-          audioContext.resume().catch(() => {});
-          const samples = new Float32Array(audioAnalyser.fftSize);
-          audioCheckTimer = setInterval(() => {
-            if ((!active && !starting) || stopped || !audioAnalyser) return;
-            audioAnalyser.getFloatTimeDomainData(samples);
-            let energy = 0;
-            let crossings = 0;
-            for (let i = 0; i < samples.length; i++) {
-              energy += samples[i] * samples[i];
-              if (i && ((samples[i] >= 0) !== (samples[i - 1] >= 0))) crossings++;
-            }
-            const rms = Math.sqrt(energy / samples.length);
-            const crossingRate = crossings / samples.length;
-            // Sustained mic-level speech/noise catches short utterances even
-            // when browser speech recognition misses them or is offline.
-            const voiceLikeActivity = rms > 0.018 && crossingRate > 0.015 && crossingRate < 0.32;
-            if (voiceLikeActivity) {
-              voiceActivitySince ??= Date.now();
-              if (Date.now() - voiceActivitySince >= 800) {
-                reportDisturbance("Voice or sustained sound detected by microphone");
-                voiceActivitySince = Date.now();
-              }
-            } else {
-              voiceActivitySince = null;
-            }
-          }, 120);
-        } catch (_) {
-          // Speech recognition remains enabled if Web Audio is unavailable.
-        }
-      };
-
-      const handleStreamlitArgs = args => {
-        if (args.end_at) testEndAt = Date.parse(args.end_at);
-        if (Array.isArray(args.question_keys)) questionKeys = args.question_keys;
-        if (args.finish_test && !stopped) {
-          submitting = true;
-          active = false;
-          starting = false;
-          hideParentTransition();
-          stopMonitoring();
-          setStatus("Submission saved. Returning to your course…", true);
-          send("stopped");
-        }
-      };
-
-      window.addEventListener("message", event => {
-        if (event.data?.type !== "streamlit:render") return;
-        handleStreamlitArgs(event.data.args || {});
-      });
-      window.addEventListener("streamlit:render", event => {
-        handleStreamlitArgs(event.detail?.args || {});
-      });
-      window.parent.postMessage({
-        isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1
-      }, "*");
-      window.parent.postMessage({
-        isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: 450
-      }, "*");
-
-      const collectQuestionAnswers = () => questionKeys.map(item => {
-        const wrapper = parentDocument?.querySelector(`.${CSS.escape(item.key)}`);
-        if (!wrapper) return { answer: item.type === "theory" ? "" : null, marked_for_review: false };
-        const marked = wrapper.querySelector('input[type="checkbox"]')?.checked || false;
-        let answer = null;
-        if (item.type === "theory") {
-          answer = wrapper.querySelector("textarea")?.value || "";
-        } else {
-          const radios = Array.from(wrapper.querySelectorAll('input[type="radio"]'));
-          const checked = wrapper.querySelector('input[type="radio"]:checked');
-          answer = checked ? radios.indexOf(checked) : null;
-        }
-        return { answer, marked_for_review: marked };
-      });
-
-      const updateQuestionPalette = () => {
-        const palette = parentDocument?.getElementById("live-test-question-palette");
-        if (!palette) return;
-        const answers = collectQuestionAnswers();
-        palette.querySelectorAll("button[data-question-index]").forEach(button => {
-          const index = Number(button.dataset.questionIndex);
-          const item = questionKeys[index];
-          if (!item) return;
-          const value = answers[index]?.answer;
-          const hasAnswer = item.type === "theory" ? Boolean(String(value || "").trim()) : Number.isInteger(value);
-          const review = answers[index]?.marked_for_review;
-          button.textContent = `${review ? "★ " : ""}Q${index + 1} · ${hasAnswer ? "Answered" : "Unanswered"}`;
-          button.setAttribute("aria-label", `Question ${index + 1}, ${hasAnswer ? "answered" : "unanswered"}${review ? ", marked for review" : ""}`);
-          button.style.background = review ? "#fff1b8" : hasAnswer ? "#d8f3dc" : "#f1f5f9";
-          button.onclick = () => {
-            parentDocument.querySelector(`.${CSS.escape(item.key)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-          };
-        });
-        parentDocument.querySelectorAll(".live-test-word-counter").forEach(counter => {
-          const index = Number(counter.dataset.questionIndex);
-          const item = questionKeys[index];
-          const wrapper = item && parentDocument.querySelector(`.${CSS.escape(item.key)}`);
-          const words = (wrapper?.querySelector("textarea")?.value || "").trim().split(/\s+/).filter(Boolean).length;
-          const limit = Number(counter.dataset.wordLimit || 0);
-          counter.textContent = `Word count: ${words}${limit ? ` / ${limit} words` : " words"}`;
-          counter.classList.toggle("over-limit", Boolean(limit && words > limit));
-        });
-        const answerSnapshot = JSON.stringify(answers);
-        if (active && answerSnapshot !== lastQuestionAnswers && answerSnapshot !== pendingQuestionAnswers) {
-          pendingQuestionAnswers = answerSnapshot;
-          if (autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer);
-          autosaveDebounceTimer = setTimeout(() => {
-            if (!active || submitting || pendingQuestionAnswers === lastQuestionAnswers) return;
-            lastQuestionAnswers = pendingQuestionAnswers;
-            send("autosave", "", JSON.parse(pendingQuestionAnswers));
-          }, 900);
-        }
-      };
-
-      start.addEventListener("click", async () => {
-        start.disabled = true;
-        stopped = false;
-        let enteredFullscreen = false;
-        try {
-          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-          if (!SpeechRecognition) {
-            throw new Error("Speech recognition is unavailable in this browser. Use a recent version of Chrome or Edge.");
-          }
-          if (!navigator.mediaDevices?.getDisplayMedia) {
-            throw new Error("Screen sharing is unavailable. Use a recent browser over HTTPS or localhost.");
-          }
-          parentWindow = window.parent;
-          parentDocument = parentWindow.document;
-          parentDocument.addEventListener("input", updateQuestionPalette);
-          parentDocument.addEventListener("change", updateQuestionPalette);
-          onParentTestSubmit = event => {
-            if (event.target?.closest?.(".st-key-live_test_fullscreen form")) stopMonitoring();
-          };
-          if (!parentDocument.documentElement.requestFullscreen) {
-            throw new Error("Full-screen mode is unavailable in this browser.");
-          }
-
-          // Finish native share/device permission dialogs first. A fresh click
-          // below is then reserved for the browser's fullscreen user gesture.
-          if (!readyForFullscreen) {
-            starting = true;
-            setStatus("Choose Entire screen, then allow camera and microphone…", true);
-            displayStream = await navigator.mediaDevices.getDisplayMedia({
-              video: { displaySurface: "monitor" },
-              audio: false,
-              monitorTypeSurfaces: "include",
-              selfBrowserSurface: "exclude",
-              preferCurrentTab: false,
-            });
-            const initialDisplayTrack = displayStream.getVideoTracks()[0];
-            if (!initialDisplayTrack || initialDisplayTrack.getSettings().displaySurface !== "monitor") {
-              throw new Error("Choose Entire screen in the browser sharing dialog. The test requires full-screen sharing.");
-            }
-            setStatus("Screen selected. Waiting for camera and microphone access…", true);
-            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            startMicrophoneActivityCheck();
-            stream.getTracks().forEach(track => {
-              track.addEventListener("ended", () => cancel("camera or microphone access was stopped"));
-            });
-            video.srcObject = stream;
-            await video.play();
-            readyForFullscreen = true;
-            starting = false;
-            setStatus("Screen sharing and camera/microphone are ready. Click Continue to enter full screen and start the checks.");
-            start.textContent = "Continue in full screen";
-            start.disabled = false;
-            initialDisplayTrack.addEventListener("ended", () => {
-              if (readyForFullscreen && !active) {
-                readyForFullscreen = false;
-                stopMonitoring();
-                setStatus("Screen sharing was stopped. Select Share entire screen & start test to try again.");
-                start.textContent = "Share entire screen & start test";
-                start.disabled = false;
-              } else {
-                cancel("screen sharing was stopped");
-              }
-            });
-            return;
-          }
-
-          // This second gesture is not competing with the native permission dialogs.
-          starting = true;
-          setStatus("Entering full screen and loading the exam checks…", true);
-          await parentDocument.documentElement.requestFullscreen();
-          if (!parentDocument.fullscreenElement) {
-            throw new Error("The browser did not enter full screen. Click Continue again and allow full-screen mode.");
-          }
-          enteredFullscreen = true;
-
-          const displayTrack = displayStream?.getVideoTracks()[0];
-          if (!displayTrack || displayTrack.readyState !== "live") {
-            throw new Error("Screen sharing ended. Share the entire screen again to continue.");
-          }
-          displayTrack.addEventListener("ended", () => cancel("screen sharing was stopped"));
-          onPageVisibilityChange = () => {
-            if ((active || starting) && parentDocument.visibilityState !== "visible") cancel("you switched away from the test");
-          };
-          onParentWindowBlur = () => {
-            if (active || starting) cancel("you switched away from the test window");
-          };
-          onParentPageHide = () => {
-            if (active || starting) cancel("the test page was closed or left");
-          };
-          onFullscreenChange = () => {
-            if ((active || starting) && !parentDocument.fullscreenElement) cancel("full-screen mode was exited");
-          };
-          parentDocument.addEventListener("visibilitychange", onPageVisibilityChange);
-          parentWindow.addEventListener("blur", onParentWindowBlur);
-          parentWindow.addEventListener("pagehide", onParentPageHide);
-          parentDocument.addEventListener("fullscreenchange", onFullscreenChange);
-          onParentTestSubmit = event => {
-            const submitLabel = (event.submitter?.innerText || event.submitter?.textContent || "")
-              .trim().toLowerCase();
-            if (
-              event.target?.closest?.(".st-key-live_test_fullscreen form")
-              && submitLabel.includes("submit test")
-            ) {
-              submitting = true;
-              setStatus("Saving your answers and submitting the test…", true);
-            showParentTransition("Saving your answers and preparing the result…", false);
-            }
-          };
-          parentDocument.addEventListener("submit", onParentTestSubmit, true);
-
-          setStatus("Loading the on-device face, movement, and object checks…", true);
-          const { FilesetResolver, FaceLandmarker, PoseLandmarker, ObjectDetector } = await import(
-            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/vision_bundle.mjs"
-          );
-          const vision = await FilesetResolver.forVisionTasks(
-            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm"
-          );
-          landmarker = await FaceLandmarker.createFromOptions(vision, {
-            baseOptions: {
-              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-              delegate: "GPU"
-            },
-            runningMode: "VIDEO",
-            numFaces: 2,
-            minFaceDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
-          });
-          if (stopped) { stopMonitoring(); return; }
-          poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-            baseOptions: {
-              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-              delegate: "GPU"
-            },
-            runningMode: "VIDEO",
-            numPoses: 2,
-            minPoseDetectionConfidence: 0.55,
-            minTrackingConfidence: 0.55
-          });
-          if (stopped) { stopMonitoring(); return; }
-          objectDetector = await ObjectDetector.createFromOptions(vision, {
-            baseOptions: {
-              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
-              delegate: "CPU"
-            },
-            runningMode: "VIDEO",
-            scoreThreshold: 0.18,
-            maxResults: 8
-          });
-          if (stopped) { stopMonitoring(); return; }
-
-          setStatus("AI checks are ready. Keep your face in view while camera and voice checks calibrate…", true);
-          const reference = { yaw: null, pitch: null };
-          const referenceGaze = { x: null };
-          let baselineFrames = 0;
-          let movementHits = 0;
-          let prohibitedObjectHits = 0;
-          let lastObjectCheckAt = 0;
-          let bodyMovementHits = 0;
-          let torsoBaselineSamples = 0;
-          const referenceTorso = { x: null, y: null };
-          let missingFaceSince = null;
-          let lastVideoTime = -1;
-          const startTime = Date.now();
-          let faceReady = false;
-          let voiceReady = false;
-          let testActivated = false;
-
-          const activateWhenReady = () => {
-            if (!faceReady || !voiceReady || testActivated || stopped) return;
-            testActivated = true;
-            active = true;
-            starting = false;
-            setStatus("Camera, face, voice, and object checks passed. Opening your test…", true);
-            showParentTransition("Checks passed. Opening your test…");
-            timerPill = parentDocument.createElement("div");
-            timerPill.id = "live-test-timer-pill";
-            timerPill.setAttribute("role", "timer");
-            timerPill.setAttribute("aria-live", "off");
-            Object.assign(timerPill.style, {
-              position: "fixed", top: "18px", right: "22px", zIndex: "2147483646",
-              padding: "12px 18px", borderRadius: "12px", background: "#102a43",
-              color: "#fff", boxShadow: "0 4px 18px #0003",
-              font: "700 18px/1.2 Arial, sans-serif", letterSpacing: "0.02em",
-              pointerEvents: "none"
-            });
-            parentDocument.body.appendChild(timerPill);
-            send("active");
-            const updateCountdown = () => {
-              const remaining = Math.ceil((testEndAt - Date.now()) / 1000);
-              if (remaining <= 0) {
-                cancel("scheduled test time is over", "expired");
-                return;
-              }
-              const minutes = Math.floor(remaining / 60);
-              const seconds = String(remaining % 60).padStart(2, "0");
-              timerPill.textContent = `Time left ${minutes}:${seconds}`;
-              setStatus(monitoringStatus(remaining));
-            };
-            updateCountdown();
-            countdownTimer = setInterval(updateCountdown, 1000);
-            lastQuestionAnswers = "[]";
-            pendingQuestionAnswers = "";
-            updateQuestionPalette();
-            if (autosaveTimer) clearInterval(autosaveTimer);
-            autosaveTimer = setInterval(updateQuestionPalette, 2500);
-          };
-
-          const runFaceCheck = () => {
-            if ((!active && !starting) || stopped || video.readyState < 2 || video.currentTime === lastVideoTime) return;
-            lastVideoTime = video.currentTime;
-            const result = landmarker.detectForVideo(video, performance.now());
-            const faces = result.faceLandmarks || [];
-            const poseResult = poseLandmarker.detectForVideo(video, performance.now());
-            const poses = poseResult.landmarks || [];
-            if (Date.now() - lastObjectCheckAt >= 500) {
-              lastObjectCheckAt = Date.now();
-              const objectResult = objectDetector.detectForVideo(video, performance.now());
-              const prohibited = (objectResult.detections || []).find(detection => {
-                const label = detection.categories?.[0]?.categoryName?.toLowerCase() || "";
-                const score = detection.categories?.[0]?.score || 0;
-                const minScore = label === "cell phone" || label === "mobile phone" ? 0.18 : 0.32;
-                return score >= minScore && ["cell phone", "mobile phone", "book", "remote"].includes(label);
-              });
-              prohibitedObjectHits = prohibited
-                ? prohibitedObjectHits + 1
-                : Math.max(0, prohibitedObjectHits - 0.5);
-              if (prohibitedObjectHits >= 2) {
-                const label = prohibited.categories?.[0]?.categoryName || "prohibited item";
-                reportDisturbance(`${label} detected in the camera view`);
-                prohibitedObjectHits = 0;
-              }
-            }
-            if (faces.length > 1) {
-              reportDisturbance("More than one face detected");
-              return;
-            }
-            if (poses.length > 1) {
-              reportDisturbance("Another person detected");
-              return;
-            }
-            const pose = poses[0];
-            const leftShoulder = pose?.[11];
-            const rightShoulder = pose?.[12];
-            const shouldersVisible = leftShoulder && rightShoulder
-              && (leftShoulder.visibility ?? 0) > 0.45
-              && (rightShoulder.visibility ?? 0) > 0.45;
-            if (shouldersVisible) {
-              const torsoX = (leftShoulder.x + rightShoulder.x) / 2;
-              const torsoY = (leftShoulder.y + rightShoulder.y) / 2;
-              if (baselineFrames < 20 && torsoBaselineSamples < 20) {
-                referenceTorso.x = (referenceTorso.x ?? 0) + torsoX / 20;
-                referenceTorso.y = (referenceTorso.y ?? 0) + torsoY / 20;
-                torsoBaselineSamples++;
-              } else if (active && referenceTorso.x !== null) {
-                const shifted = Math.hypot(torsoX - referenceTorso.x, torsoY - referenceTorso.y) > 0.10;
-                bodyMovementHits = shifted ? bodyMovementHits + 1 : Math.max(0, bodyMovementHits - 2);
-                if (bodyMovementHits >= 10) {
-                  reportDisturbance("Sustained body movement detected");
-                  referenceTorso.x = torsoX;
-                  referenceTorso.y = torsoY;
-                  bodyMovementHits = 0;
-                }
-              }
-            }
-            if (faces.length === 0) {
-              if (active && Date.now() - startTime > 1500) {
-                missingFaceSince ??= Date.now();
-                if (Date.now() - missingFaceSince > 800) {
-                  reportDisturbance("Face not visible in the camera");
-                }
-              }
-              return;
-            }
-            missingFaceSince = null;
-
-            const face = faces[0];
-            const nose = face[1];
-            const leftEye = face[33];
-            const rightEye = face[263];
-            const eyeWidth = leftEye && rightEye
-              ? Math.hypot(rightEye.x - leftEye.x, rightEye.y - leftEye.y)
-              : 0;
-            if (eyeWidth < 0.001) return;
-            const eyeCenterX = (leftEye.x + rightEye.x) / 2;
-            const eyeCenterY = (leftEye.y + rightEye.y) / 2;
-            // Normalize nose position by eye distance to estimate head turn
-            // and looking down, independent of how close the student sits.
-            const headYaw = (nose.x - eyeCenterX) / eyeWidth;
-            const headPitch = (nose.y - eyeCenterY) / eyeWidth;
-            const leftIris = face[468];
-            const rightIris = face[473];
-            const leftEyeInner = face[133];
-            const rightEyeInner = face[362];
-            let gazeX = null;
-            if (leftIris && rightIris && leftEye && rightEye && leftEyeInner && rightEyeInner) {
-              const leftEyeCenter = (leftEye.x + leftEyeInner.x) / 2;
-              const rightEyeCenter = (rightEye.x + rightEyeInner.x) / 2;
-              const leftRatio = (leftIris.x - leftEyeCenter) / Math.max(0.001, Math.abs(leftEye.x - leftEyeInner.x));
-              const rightRatio = (rightIris.x - rightEyeCenter) / Math.max(0.001, Math.abs(rightEye.x - rightEyeInner.x));
-              gazeX = (leftRatio + rightRatio) / 2;
-            }
-            if (baselineFrames < 20) {
-              reference.yaw = (reference.yaw ?? 0) + headYaw / 20;
-              reference.pitch = (reference.pitch ?? 0) + headPitch / 20;
-              if (Number.isFinite(gazeX)) referenceGaze.x = (referenceGaze.x ?? 0) + gazeX / 20;
-              baselineFrames++;
-              if (baselineFrames === 20) {
-                faceReady = true;
-                activateWhenReady();
-              }
-              return;
-            }
-
-            // Small posture shifts are normal. Only a sustained turn away from
-            // the screen or sustained downward look can trigger a warning.
-            const lookingAway = Math.abs(headYaw - reference.yaw) > 0.22
-              || Math.abs(headPitch - reference.pitch) > 0.30
-              || (Number.isFinite(gazeX) && Number.isFinite(referenceGaze.x)
-                && Math.abs(gazeX - referenceGaze.x) > 0.17);
-            movementHits = lookingAway
-              ? movementHits + 1
-              : Math.max(0, movementHits - 2);
-            if (movementHits >= 10) {
-              reportDisturbance("Sustained head turn or looking away detected");
-              // Recalibrate to the new neutral direction so a harmless glance
-              // does not keep triggering warnings while the student faces still.
-              reference.yaw = headYaw;
-              reference.pitch = headPitch;
-              if (Number.isFinite(gazeX)) referenceGaze.x = gazeX;
-              movementHits = 0;
-            } else if (!lookingAway) {
-              // Follow tiny tracking drift without treating it as misconduct.
-              reference.yaw = reference.yaw * 0.995 + headYaw * 0.005;
-              reference.pitch = reference.pitch * 0.995 + headPitch * 0.005;
-              if (Number.isFinite(gazeX)) referenceGaze.x = referenceGaze.x * 0.995 + gazeX * 0.005;
-            }
-          };
-
-          motionTimer = setInterval(() => {
-            try { runFaceCheck(); }
-            catch (error) { cancel(`face tracking failed: ${error.message}`); }
-          }, 120);
-
-          recognizer = new SpeechRecognition();
-          recognizer.continuous = true;
-          recognizer.interimResults = true;
-          recognizer.lang = navigator.language || "en-US";
-          recognizer.onstart = () => {
-            voiceReady = true;
-            activateWhenReady();
-          };
-          recognizer.onresult = event => {
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-              const transcript = event.results[i][0]?.transcript?.trim() || "";
-              const recognizedText = transcript.replace(/[^\p{L}\p{N}]/gu, "");
-              // Interim transcripts arrive before a phrase is finalized, which
-              // helps catch brief or quiet speech sooner. Ignore punctuation-only noise.
-              if (recognizedText.length >= 3) {
-                reportDisturbance("Speech detected");
-                return;
-              }
-            }
-          };
-          recognizer.onerror = event => {
-            if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
-              cancel("microphone or speech recognition permission failed");
-            } else if (event.error === "network") {
-              setStatus("Voice recognition briefly lost connection and is retrying. Keep the test open…", true);
-            }
-          };
-          recognizer.onend = () => {
-            if ((active || starting) && !stopped) {
-              try { recognizer.start(); }
-              catch (_) { cancel("speech recognition stopped"); }
-            }
-          };
-          recognizer.start();
-          setStatus("Screen share and full screen are active. Speech recognition is starting; sustained looking-away and speech warnings are enabled.");
-        } catch (error) {
-          active = false;
-          starting = false;
-          if (readyForFullscreen && stream && displayStream && !enteredFullscreen) {
-            if (parentDocument?.fullscreenElement) parentDocument.exitFullscreen().catch(() => {});
-            setStatus(error.message || "Full-screen mode could not start. Click Continue to retry.");
-            start.textContent = "Continue in full screen";
-            start.disabled = false;
-          } else {
-            readyForFullscreen = false;
-            stopMonitoring();
-            setStatus(error.message || "Camera, speech recognition, or AI movement tracking could not start.");
-            start.textContent = "Share entire screen & start test";
-            start.disabled = false;
-          }
-        }
-      });
-
-      window.addEventListener("beforeunload", stopMonitoring);
-    </script>
-  </body>
+  </section>
+  <div id="busy" class="center" hidden role="status"><div><i class="spin"></i><span id="progress"></span></div></div>
+  <script type="module" src="exam.js"></script>
+</body>
 </html>

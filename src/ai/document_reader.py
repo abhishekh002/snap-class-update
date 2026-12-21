@@ -1,4 +1,4 @@
-"""Extract readable text from common study documents uploaded to SnapClass."""
+"""Extract readable text from common study documents uploaded to SmartClass."""
 
 from __future__ import annotations
 

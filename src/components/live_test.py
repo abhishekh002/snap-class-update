@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 import streamlit.components.v1 as components
 from google.genai import errors
+from httpx import RequestError
 from postgrest.exceptions import APIError
 from storage3.exceptions import StorageApiError
 
@@ -22,8 +23,8 @@ from src.database.live_tests_db import (
     create_live_test,
     finish_live_test,
     get_student_live_tests,
-    get_student_live_test_subjects,
-    get_teacher_live_test_attempts,
+    get_student_live_test_groups,
+    get_teacher_live_test_review,
     get_teacher_live_tests,
     live_test_deadline,
     publish_live_test_results,
@@ -31,8 +32,8 @@ from src.database.live_tests_db import (
     save_live_test_progress,
 )
 from src.database.notes_db import create_note
-from src.ai.gemini_grader import MAX_STUDENT_ANSWER_CHARS, evaluate_theory_answer
-from src.ui import UI_DIR, show_css, show_html
+from src.ai.gemini_grader import evaluate_theory_answer
+from src.ui import UI_DIR, show_css
 
 
 LOCAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -544,7 +545,7 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
     st.markdown("#### Standalone tests for this course" if standalone else "#### Tests scheduled for this course note")
     try:
         tests = get_teacher_live_tests(
-            None if standalone else str(note["id"]),
+            note_id=None if standalone else str(note["id"]),
             subject_id=note["subject_id"] if standalone else None,
         )
     except (APIError, PermissionError, RuntimeError) as error:
@@ -554,42 +555,60 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         st.info("No standalone tests have been scheduled for this course yet." if standalone else "No live tests have been scheduled for this note yet.")
         return
     for test in tests:
-        start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-        start_local = start.astimezone(LOCAL_TIMEZONE)
-        duration_minutes = int(test["duration_minutes"])
+        render_teacher_test_panel(test, key_prefix="course_test", in_dialog=True)
+
+
+@st.fragment
+def render_teacher_test_panel(test: dict, *, key_prefix: str, in_dialog: bool = False) -> None:
+    """Keep closed reviews lightweight and rerun just one panel on interaction."""
+    start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
+    start_local = start.astimezone(LOCAL_TIMEZONE)
+    key = f"{key_prefix}_{test['id']}"
+    panel = st.expander(
+        f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time",
+        key=f"{key}_panel", on_change="rerun",
+    )
+    if not panel.open:
+        return
+    with panel:
         deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
-        with st.expander(f"{test['title']} · {start_local.strftime('%d %b, %I:%M %p')}"):
-            st.write(f"Topics: {', '.join(test.get('topics') or [])}")
-            st.caption(
-                f"Duration: {duration_minutes / 60:g} hour(s) · "
-                f"Deadline: {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
-            )
-            try:
-                attempts = get_teacher_live_test_attempts(test["id"])
-            except (APIError, PermissionError, RuntimeError) as error:
-                st.error(f"Could not load student attempts: {error}")
-                continue
-            if attempts:
-                st.dataframe(
-                    [
-                        {
-                            "Student": row.get("student_name", "Student"),
-                            "Status": row["status"],
-                            "Score": f"{row['score']}%" if row.get("score") is not None else row.get("grading_status", "—").replace("_", " ").title(),
-                            "Started": row.get("started_at"),
-                            "Finished": row.get("submitted_at"),
-                            "Cancellation": row.get("cancel_reason"),
-                        }
-                        for row in attempts
-                    ],
-                    hide_index=True,
-                    width="stretch",
-                )
-                render_teacher_live_test_review(
-                    test, attempts, key_prefix=f"course_test_{test['id']}"
-                )
+        st.write(f"Topics: {', '.join(test.get('topics') or [])}")
+        st.caption(
+            f"Duration: {int(test['duration_minutes']) / 60:g} hour(s) · "
+            f"Deadline: {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
+        )
+        try:
+            with st.spinner("Loading submissions…"):
+                full_test, attempts = get_teacher_live_test_review(str(test["id"]))
+        except (APIError, PermissionError, RuntimeError, ValueError) as error:
+            st.error(f"Could not load student marks: {error}")
+            return
+        if not attempts:
+            st.caption("No students have started this test yet.")
+            return
+
+        submitted = sum(row.get("status") == "submitted" for row in attempts)
+        if not in_dialog:
+            if submitted:
+                st.success(f"{submitted} submitted test{'s' if submitted != 1 else ''} · marks saved")
             else:
-                st.caption("No students have started this test yet.")
+                st.info("Students have started, but no tests have been submitted yet.")
+        rows = []
+        for attempt in attempts:
+            score = attempt.get("score")
+            result = {
+                "Student": attempt.get("student_name", "Student"),
+                "Status": attempt.get("status"),
+                "Mark": f"{score}%" if score is not None else
+                        (attempt.get("grading_status") or "Pending teacher review").replace("_", " ").title(),
+                "Submitted": attempt.get("submitted_at"),
+            }
+            if in_dialog:
+                result["Started"] = attempt.get("started_at")
+                result["Cancellation"] = attempt.get("cancel_reason")
+            rows.append(result)
+        st.dataframe(rows, hide_index=True, width="stretch")
+        render_teacher_live_test_review(full_test, attempts, key_prefix=key)
 
 
 def _build_live_test_report_csv(test: dict, attempts: list[dict]) -> bytes:
@@ -741,37 +760,6 @@ def render_teacher_live_test_review(test: dict, attempts: list[dict], *, key_pre
     )
 
 
-def _collect_answers(
-    test_id: str, student_id: str, questions: list[dict],
-    defaults: list[dict] | None = None,
-) -> list[dict]:
-    answers = []
-    defaults = defaults or []
-    for index, question in enumerate(questions):
-        saved = defaults[index] if index < len(defaults) else {}
-        saved_answer = saved.get("answer") if isinstance(saved, dict) else None
-        value = st.session_state.get(
-            f"live_answer_{test_id}_{student_id}_{index}", saved_answer
-        )
-        marked_for_review = bool(st.session_state.get(
-            f"live_review_{test_id}_{student_id}_{index}",
-            saved.get("marked_for_review", False) if isinstance(saved, dict) else False,
-        ))
-        if question.get("type", "mcq") == "theory":
-            value = str(value or "")[:MAX_STUDENT_ANSWER_CHARS]
-            word_limit = question.get("word_limit")
-            if word_limit:
-                value = " ".join(value.split()[:int(word_limit)])
-        else:
-            options = question.get("options", [])
-            if isinstance(value, str) and value in options:
-                value = options.index(value)
-            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < 4:
-                value = None
-        answers.append({"answer": value, "marked_for_review": marked_for_review})
-    return answers
-
-
 def _grade_theory_answers(test_id: str, student_id: str, questions: list[dict], answers: list[dict]) -> None:
     jobs = []
     results = []
@@ -848,176 +836,103 @@ def _render_student_test_results(test: dict, attempt: dict) -> None:
                 st.info(row["feedback"])
 
 
-def _student_live_test_attempt(test: dict, student_id: int | str, attempt_session: dict) -> None:
-    test_id = str(test["id"])
-    student_key = str(student_id)
-    session_key = f"live_test_attempt_{test_id}_{student_key}"
-    finish_key = f"live_test_finish_{test_id}_{student_key}"
-    grade_after_stop_key = f"live_test_grade_after_stop_{test_id}_{student_key}"
-    questions = attempt_session["questions"]
-    question_keys = [f"live_test_question_{test_id}_{student_key}_{index}" for index in range(len(questions))]
-    event = _monitor(
-        key=f"live_test_monitor_{test_id}_{student_key}",
-        end_at=attempt_session["ends_at"],
-        question_keys=[
-            {"key": f"st-key-{question_keys[index]}", "type": question.get("type", "mcq"), "word_limit": question.get("word_limit")}
-            for index, question in enumerate(questions)
-        ],
-        finish_test=bool(st.session_state.get(finish_key)),
-        default={"state": "waiting", "reason": ""},
-    )
-    if not isinstance(event, dict):
-        event = {"state": "waiting", "reason": ""}
-
-    saved_key = f"live_test_last_saved_{test_id}_{student_key}"
-    saved_answers = attempt_session.get("answers") or []
-    st.session_state.setdefault(saved_key, saved_answers)
-    if event.get("state") == "stopped" and st.session_state.get(finish_key):
-        if st.session_state.get(grade_after_stop_key):
-            with st.spinner("Your test is submitted. Gemini is checking written answers…"):
-                try:
-                    _grade_theory_answers(test_id, student_id, questions, attempt_session.get("answers") or [])
-                except (APIError, PermissionError, RuntimeError, ValueError) as error:
-                    st.warning(f"AI grading needs manual review: {error}")
-        st.session_state.pop(session_key, None)
-        st.session_state.pop(saved_key, None)
-        st.session_state.pop(finish_key, None)
-        st.session_state.pop(grade_after_stop_key, None)
+def _exam_event(entry: dict, event: dict, student_id: int | str) -> dict:
+    """Process a single event. Test and student identity always come from the server."""
+    test_id = entry["test_id"]
+    action = event.get("action")
+    if action == "back":
+        st.session_state.pop("examspace_entry", None)
         st.rerun()
-        return
-    if event.get("state") in {"cancelled", "expired"}:
-        result_status = event["state"]
-        answers = _collect_answers(test_id, student_key, questions, saved_answers)
-        try:
-            with st.spinner("Saving your answers and closing the test attempt…"):
-                finish_live_test(
-                    test_id,
-                    student_id,
-                    answers,
-                    status=result_status,
-                    cancel_reason=event.get("reason") if result_status == "cancelled" else None,
-                )
-        except (APIError, PermissionError, RuntimeError, ValueError) as error:
-            st.error(f"Could not save the ended test: {error}")
-            return
-        st.session_state.pop(session_key, None)
-        st.session_state.pop(saved_key, None)
-        st.session_state.pop(finish_key, None)
-        st.session_state.pop(grade_after_stop_key, None)
-        st.rerun()
-        return
-
-    if event.get("state") not in {"active", "autosave"}:
-        st.info(
-            "Choose **Entire screen**, allow camera and microphone access, then click **Continue in full screen**. "
-            "The questions open after the screen-share, camera, and voice checks pass. "
-            "During the test, stay in camera view, face the screen, and do not open other websites "
-            "or switch tabs or apps. Switching away, exiting full screen, or stopping sharing cancels immediately. "
-            "Sustained looking away, speech, leaving camera view, or another person may trigger three warnings; "
-            "a further disturbance cancels the test. Brief natural movement is okay, but sustained body movement can trigger a warning."
-        )
-        return
-
-    answers = _collect_answers(test_id, student_key, questions, saved_answers)
-    if event.get("state") == "autosave" and isinstance(event.get("answers"), list):
-        component_answers = event["answers"]
-        if component_answers != st.session_state.get(saved_key):
-            answers = component_answers
-    if answers != st.session_state.get(saved_key):
-        try:
-            save_live_test_progress(test_id, student_id, answers)
-            st.session_state[saved_key] = answers
-        except (APIError, PermissionError, RuntimeError, ValueError) as error:
-            st.warning(f"Your latest answer could not be auto-saved: {error}")
-
-    show_css("live_test/layout.css")
-    with st.container(key="live_test_fullscreen"):
-        st.markdown(f"#### {escape(attempt_session['title'])}")
-        st.caption("Use the question buttons to jump between questions. Mark any question you want to revisit.")
-        show_html("live_test/question_palette.html", question_count=len(questions))
-        for index, question in enumerate(questions):
-            kind = question.get("type", "mcq")
-            saved = saved_answers[index] if index < len(saved_answers) else {}
-            saved_answer = saved.get("answer") if isinstance(saved, dict) else None
-            saved_review = bool(saved.get("marked_for_review", False)) if isinstance(saved, dict) else False
-            with st.container(key=question_keys[index], border=True):
-                prompt_col, marks_col = st.columns([0.82, 0.18])
-                prompt_col.markdown(f"**{index + 1}. {question['question']}**")
-                maximum = float(question.get("max_marks", 5) if kind == "theory" else question.get("marks", 1))
-                with marks_col:
-                    show_html(
-                        "live_test/marks.html",
-                        maximum=f"{maximum:g}",
-                        unit="mark" if maximum == 1 else "marks",
-                    )
-                if kind == "mcq":
-                    selected_index = saved_answer if isinstance(saved_answer, int) else None
-                    if isinstance(saved_answer, str) and saved_answer in question.get("options", []):
-                        selected_index = question["options"].index(saved_answer)
-                    st.radio(
-                        "Choose one answer", question["options"], index=selected_index,
-                        key=f"live_answer_{test_id}_{student_key}_{index}",
-                        label_visibility="collapsed",
-                    )
-                else:
-                    initial_text = str(saved_answer or "")
-                    st.text_area(
-                        "Write your answer", value=initial_text, height=240,
-                        key=f"live_answer_{test_id}_{student_key}_{index}",
-                        placeholder="Write your answer here…",
-                    )
-                    limit = question.get("word_limit")
-                    initial_count = len(initial_text.split())
-                    limit_text = f" / {int(limit)} words" if limit else " words"
-                    show_html(
-                        "live_test/word_count.html",
-                        index=index,
-                        word_limit=int(limit or 0),
-                        initial_count=initial_count,
-                        limit_text=limit_text,
-                    )
-                st.checkbox(
-                    "Mark for review", value=saved_review,
-                    key=f"live_review_{test_id}_{student_key}_{index}",
-                )
-        if st.button("Submit test", type="primary", key=f"submit_live_test_{test_id}_{student_key}"):
-            final_answers = _collect_answers(test_id, student_key, questions, saved_answers)
+        return {}
+    if entry.get("finished"):
+        if action == "stopped" and entry.pop("grade_pending", False):
             try:
-                with st.spinner("Saving your answers and submitting the test…"):
-                    finished_attempt = finish_live_test(test_id, student_id, final_answers)
-            except (APIError, PermissionError, RuntimeError, ValueError) as error:
-                st.error(f"Could not submit the test: {error}")
-                return
-            if finished_attempt.get("status") != "submitted":
-                st.session_state.pop(session_key, None)
-                st.session_state.pop(saved_key, None)
-                st.session_state.pop(finish_key, None)
-                st.session_state.pop(grade_after_stop_key, None)
-                st.rerun()
-                return
-            theory_questions = [
-                (index, question, final_answers[index])
-                for index, question in enumerate(questions)
-                if question.get("type") == "theory" and str(final_answers[index].get("answer") or "").strip()
-            ]
-            # Keep the exam component mounted for one final render so it can
-            # stop devices, remove the timer pill, and exit fullscreen first.
-            attempt_session["answers"] = final_answers
-            st.session_state[session_key] = attempt_session
-            st.session_state[finish_key] = True
-            st.session_state[grade_after_stop_key] = bool(theory_questions)
-            st.rerun()
+                _grade_theory_answers(
+                    test_id, str(student_id), entry["questions"], entry["final_answers"]
+                )
+            except (APIError, RuntimeError, ValueError, PermissionError, RequestError):
+                # The submission is already saved and can be reviewed by the teacher.
+                entry["manual_review"] = True
+        return {"status": "finished", "outcome": entry["finished"],
+                "manual_review": entry.get("manual_review", False)}
+
+    if action == "verify":
+        entry.pop("access", None)
+        session = begin_live_test(test_id, student_id, event.get("frame"))
+        entry["access"] = uuid4().hex
+        entry["questions"] = session["questions"]
+        # Send only the sanitized question set, never the raw attempt or face profile.
+        return {
+            "status": "open", "access": entry["access"], "title": session["title"],
+            "course_code": session["course_code"], "ends_at": session["ends_at"],
+            "server_time": session["server_time"],
+            "questions": session["questions"], "answers": session["answers"],
+        }
+    if action == "clear":
+        # Replace the short-lived image event in Streamlit's widget state.
+        return {"status": "cleared"}
+    if not entry.get("access") or event.get("access") != entry["access"]:
+        raise PermissionError("Verify your face before opening this test.")
+    if action == "opened":
+        return {"status": "ready"}
+    answers = event.get("answers")
+    if not isinstance(answers, list) or len(answers) != len(entry["questions"]):
+        raise ValueError("Could not read all answers. Please try again.")
+    if action == "save":
+        save_live_test_progress(test_id, student_id, answers)
+        return {"status": "saved"}
+    if action not in ("submitted", "cancelled", "expired"):
+        raise ValueError("Unknown exam action.")
+    reason = str(event.get("reason") or "")[:500] if action == "cancelled" else None
+    result = finish_live_test(test_id, student_id, answers, status=action, cancel_reason=reason)
+    entry["finished"] = result["status"]
+    entry["grade_pending"] = result["status"] == "submitted" and result.get("grading_status") == "checking"
+    if entry["grade_pending"]:
+        entry["final_answers"] = result["answers"]
+    entry.pop("access", None)
+    return {"status": "finished", "outcome": result["status"]}
 
 
+@st.fragment
+def _exam_room() -> None:
+    student = st.session_state.get("student_data") or {}
+    entry = st.session_state.get("examspace_entry")
+    if not entry or str(student.get("student_id")) != entry["student_id"]:
+        st.session_state.pop("examspace_entry", None)
+        st.rerun()
+        return
 
-def _active_live_test_ids(student_id: int | str) -> set[str]:
-    prefix = "live_test_attempt_"
-    suffix = f"_{student_id}"
-    return {
-        key[len(prefix):-len(suffix)]
-        for key in st.session_state
-        if key.startswith(prefix) and key.endswith(suffix) and len(key) > len(prefix) + len(suffix)
-    }
+    key = entry["widget_key"]
+    event = st.session_state.get(key)
+    if isinstance(event, dict) and event.get("id") and event["id"] != entry.get("last_id"):
+        try:
+            reply = _exam_event(entry, event, student["student_id"])
+        except (PermissionError, ValueError) as error:
+            reply = {"status": "error", "message": str(error)}
+        except (APIError, RuntimeError, OSError, RequestError):
+            reply = {"status": "error", "message": "The exam service could not complete this step. Please retry."}
+        entry["last_id"] = event["id"]
+        entry["reply"] = reply
+
+    _monitor(
+        key=key, default=None, title=entry["title"], student_name=student.get("name") or "Student",
+        duration=entry["duration"], resuming=entry["resuming"],
+        reply_id=entry.get("last_id"), reply=entry.get("reply"),
+    )
+
+
+def render_exam_entry() -> bool:
+    entry = st.session_state.get("examspace_entry")
+    if not entry:
+        return False
+    student = st.session_state.get("student_data") or {}
+    if str(student.get("student_id")) != entry["student_id"]:
+        st.session_state.pop("examspace_entry", None)
+        return False
+    show_css("live_test/layout.css")
+    with st.container(key="examspace_room"):
+        _exam_room()
+    return True
 
 
 def _student_live_test_tab(note: dict) -> None:
@@ -1029,7 +944,6 @@ def _student_live_test_tab(note: dict) -> None:
     try:
         tests = get_student_live_tests(
             str(note["id"]), note["subject_id"], student_id,
-            active_attempt_ids=_active_live_test_ids(student_id),
         )
     except (APIError, PermissionError, RuntimeError, ValueError) as error:
         st.error(f"Could not load live tests for this course: {error}")
@@ -1056,11 +970,6 @@ def _render_student_live_test_cards(tests: list[dict], student_id: int | str) ->
                 f"Duration {duration_minutes / 60:g} hour(s) · "
                 f"Deadline {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
             )
-            session_key = f"live_test_attempt_{test['id']}_{student_id}"
-            active_session = st.session_state.get(session_key)
-            if active_session:
-                _student_live_test_attempt(test, student_id, active_session)
-                continue
             if test.get("availability") == "open" and not attempt:
                 notification_key = f"live_test_started_toast_{test['id']}_{student_id}"
                 if not st.session_state.get(notification_key):
@@ -1086,87 +995,53 @@ def _render_student_live_test_cards(tests: list[dict], student_id: int | str) ->
             else:
                 attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
                 st.info(
-                    "**Before starting:** Choose **Entire screen**, allow camera and microphone access, "
-                    "then click **Continue in full screen**. The questions open after the screen-share, "
-                    "camera, and voice checks pass.\n\n"
+                    "**Before starting** — Share your entire screen and allow the camera and microphone. "
+                    "A fresh camera image will be matched to your registered face before the test opens. "
+                    "A new timer starts after verification. Resuming keeps the original deadline.\n\n"
                     "**During the test:** Stay in camera view, face the screen, and do not open other "
                     "websites or switch tabs or apps. Switching away, exiting full screen, or stopping screen sharing cancels "
                     "immediately. Sustained looking away, speech, leaving camera view, or another person "
                     "can trigger three warnings; a further disturbance cancels the test. Brief natural "
                     "movement is okay, but sustained body movement can trigger a warning."
                 )
-                acknowledge = st.checkbox(
-                    "I have read and understand the live-test instructions.",
-                    key=f"live_test_ack_{test['id']}_{student_id}",
-                )
-                if st.button(
-                    attempt_text,
-                    type="primary",
-                    key=f"begin_live_test_{test['id']}_{student_id}",
-                    disabled=not acknowledge,
-                ):
-                    try:
-                        with st.spinner("Starting your attempt and loading the test…"):
-                            session = begin_live_test(test["id"], student_id)
-                    except (APIError, PermissionError, RuntimeError, ValueError) as error:
-                        st.error(f"Could not start the test: {error}")
-                    else:
-                        st.session_state[session_key] = {
-                            "attempt_id": session["attempt"]["id"],
-                            "questions": session["questions"],
-                            "answers": session.get("answers", []),
-                            "ends_at": session["ends_at"],
-                            "title": session["title"],
-                            "topics": session["topics"],
-                        }
-                        st.rerun()
+                _start_controls(str(test["id"]), student_id, attempt_text, test["title"], duration_minutes)
 
 
-def _render_student_live_tests_body(notes: list[dict]) -> None:
-    student = st.session_state.get("student_data") or {}
-    student_id = student.get("student_id")
-    st.markdown("### Live Tests")
-    st.caption(
-        "Find tests scheduled for your enrolled courses here. Tests open at the "
-        "listed start time and must be completed within the stated duration. "
-        "Submitted multiple-choice tests are marked automatically, and your score "
-        "is shared with your teacher."
+@st.fragment
+def _start_controls(test_id: str, student_id: int | str, attempt_text: str, title: str, duration: int) -> None:
+    acknowledge = st.checkbox(
+        "I have read and understand the live-test instructions.",
+        key=f"live_test_ack_{test_id}_{student_id}",
     )
-    if student_id is None:
-        st.error("Log in as a student to access course live tests.")
-        return
-    scheduled_groups = []
-    active_attempt_ids = _active_live_test_ids(student_id)
-    for note in notes:
-        try:
-            tests = get_student_live_tests(
-                str(note["id"]), note["subject_id"], student_id,
-                active_attempt_ids=active_attempt_ids,
-            )
-        except (APIError, PermissionError, RuntimeError, ValueError) as error:
-            st.error(f"Could not load live tests for {note.get('title', 'a course note')}: {error}")
-            return
-        if tests:
-            label = f"{note.get('subject_name', 'Course')} · {note.get('title', 'Course note')}"
-            scheduled_groups.append((label, tests))
+    if st.button(
+        attempt_text,
+        type="primary",
+        key=f"begin_live_test_{test_id}_{student_id}",
+        disabled=not acknowledge,
+    ):
+        # No attempt, timer or question download until server-side face matching succeeds.
+        st.session_state["examspace_entry"] = {
+            "student_id": str(student_id), "test_id": test_id, "title": title,
+            "duration": duration, "resuming": attempt_text == "Resume test",
+            "widget_key": f"examspace_{uuid4().hex}",
+        }
+        st.session_state[f"student_dashboard_section_{student_id}"] = "live_tests"
+        st.rerun()
 
+
+@st.fragment(run_every="15s")
+def _render_student_schedule(student_id: int | str) -> None:
+    st.subheader("Scheduled sessions")
+    st.caption(
+        "Find tests for your enrolled courses here. Check the start time and deadline "
+        "before you begin. Your teacher publishes your final marks and feedback."
+    )
     try:
-        subjects = get_student_live_test_subjects(student_id)
+        with st.spinner("Loading your exam schedule…"):
+            scheduled_groups = get_student_live_test_groups(student_id)
     except (APIError, PermissionError, RuntimeError, ValueError) as error:
         st.error(f"Could not load your course tests: {error}")
         return
-    for subject in subjects:
-        try:
-            tests = get_student_live_tests(
-                None, subject["subject_id"], student_id,
-                active_attempt_ids=active_attempt_ids,
-            )
-        except (APIError, PermissionError, RuntimeError, ValueError) as error:
-            st.error(f"Could not load standalone tests for {subject['subject_name']}: {error}")
-            return
-        if tests:
-            scheduled_groups.append((f"{subject['subject_name']} · Standalone tests", tests))
-
     if not scheduled_groups:
         st.info("No live tests have been scheduled for your enrolled courses yet.")
         return
@@ -1183,24 +1058,12 @@ def _render_student_live_tests_body(notes: list[dict]) -> None:
             _render_student_live_test_cards(tests, student_id)
 
 
-@st.fragment(run_every="15s")
-def _render_student_live_tests_with_refresh(notes: list[dict]) -> None:
-    _render_student_live_tests_body(notes)
-
-
-@st.fragment
-def _render_student_live_tests_without_refresh(notes: list[dict]) -> None:
-    _render_student_live_tests_body(notes)
-
-
-def render_student_live_tests(notes: list[dict]) -> None:
-    student = st.session_state.get("student_data") or {}
-    student_id = student.get("student_id")
-    if student_id is not None and _active_live_test_ids(student_id):
-        # A timed rerun while answering can dim the page and interrupt entry.
-        _render_student_live_tests_without_refresh(notes)
-    else:
-        _render_student_live_tests_with_refresh(notes)
+def render_student_live_tests() -> None:
+    student_id = (st.session_state.get("student_data") or {}).get("student_id")
+    if student_id is None:
+        st.error("Log in as a student to access course live tests.")
+        return
+    _render_student_schedule(student_id)
 
 
 def render_live_test_tab(note: dict, note_text: str = "") -> None:
