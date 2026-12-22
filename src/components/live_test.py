@@ -1,7 +1,6 @@
 import csv
 import hashlib
 import io
-import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, time, timedelta
 from html import escape
@@ -11,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 import streamlit.components.v1 as components
+from streamlit.logger import get_logger
 from google.genai import errors
 from httpx import RequestError
 from postgrest.exceptions import APIError
@@ -38,7 +38,7 @@ from src.ui import UI_DIR, render_html, show_css
 
 
 LOCAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 _monitor = components.declare_component(
     "course_live_test_monitor",
     path=str(UI_DIR / "live_test_monitor"),
@@ -902,14 +902,10 @@ def _exam_event(entry: dict, event: dict, student_id: int | str) -> dict:
         entry.pop("access", None)
         session = begin_live_test(test_id, student_id, event.get("frame"))
         verification = session["verification"]
+        if verification["verified"] is not True or str(verification["matched_face_id"]) != str(student_id):
+            raise PermissionError("Verification did not match the signed-in student. Please try again.")
         entry["access"] = uuid4().hex
         entry["questions"] = session["questions"]
-        logger.info(
-            "exam_dashboard_open user_id=%s matched_face_id=%s verified=%s session_before=%s session_after=%s",
-            str(student_id), verification["matched_face_id"], verification["verified"],
-            {"entry": True, "access": False, "questions": False},
-            {"entry": True, "access": True, "questions": True},
-        )
         # Send only the sanitized question set, never the raw attempt or face profile.
         return {
             "status": "open", "access": entry["access"], "title": session["title"],
@@ -922,12 +918,15 @@ def _exam_event(entry: dict, event: dict, student_id: int | str) -> dict:
             "match_threshold": verification["threshold"],
         }
     if action == "clear":
-        # Replace the short-lived image event in Streamlit's widget state.
+        # A late success after a browser timeout must not leave an active grant.
+        entry.pop("access", None)
+        entry.pop("questions", None)
         return {"status": "cleared"}
     if not entry.get("access") or event.get("access") != entry["access"]:
         raise PermissionError("Verify your face before opening this test.")
     if action == "opened":
-        return {"status": "ready"}
+        logger.info("exam_dashboard_acknowledged user_id=%s test_id=%s", student_id, test_id)
+        return {"status": "ready", "server_time": datetime.now(LOCAL_TIMEZONE).isoformat()}
     answers = event.get("answers")
     if not isinstance(answers, list) or len(answers) != len(entry["questions"]):
         raise ValueError("Could not read all answers. Please try again.")
@@ -972,17 +971,20 @@ def _exam_room() -> None:
                 str(student["student_id"]), event.get("action"), error,
             )
             reply = {"status": "error", "message": str(error)}
-        except (APIError, RuntimeError, OSError, RequestError):
+        except (APIError, RuntimeError, OSError, RequestError, KeyError, TypeError, AttributeError):
             logger.exception(
-                "exam_component_event_failed user_id=%s action=%s",
-                str(student["student_id"]), event.get("action"),
+                "exam_component_event_failed user_id=%s action=%s event_id=%s",
+                str(student["student_id"]), event.get("action"), event["id"],
             )
             reply = {"status": "error", "message": "The exam service could not complete this step. Please retry."}
+        if event.get("action") == "verify" and reply["status"] == "error":
+            entry.pop("access", None)
+            reply["verified"] = False
         entry["last_id"] = event["id"]
         entry["reply"] = reply
         logger.info(
-            "exam_component_reply user_id=%s action=%s status=%s verified=%s session_after=%s",
-            str(student["student_id"]), event.get("action"), reply.get("status"),
+            "exam_component_reply user_id=%s action=%s event_id=%s status=%s verified=%s session_after=%s",
+            str(student["student_id"]), event.get("action"), event["id"], reply.get("status"),
             reply.get("verified"),
             {"student_data": bool(st.session_state.get("student_data")),
              "exam_entry": bool(st.session_state.get("examspace_entry")),
@@ -1094,6 +1096,8 @@ def _start_controls(test_id: str, student_id: int | str, attempt_text: str, titl
             "widget_key": f"examspace_{uuid4().hex}",
         }
         st.session_state[f"student_dashboard_section_{student_id}"] = "live_tests"
+        logger.info("exam_entry_requested user_id=%s test_id=%s resuming=%s session_after=setup",
+                    student_id, test_id, st.session_state["examspace_entry"]["resuming"])
         st.rerun()
 
 

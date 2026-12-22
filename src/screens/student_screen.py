@@ -1,5 +1,5 @@
 from io import BytesIO
-import logging
+from streamlit.logger import get_logger
 from src.database.notes_db import get_note_download, get_notes_for_student
 from src.components.dialog_ai_chat import open_ai_chat_dialog, open_ai_learning_dialog
 from src.components.dialog_telegram import clear_telegram_link, dashboard_telegram_button
@@ -37,7 +37,7 @@ from src.ui import midnight, portal_bar, render_html, show_html
 from src.components.dialog_enroll import enroll_dialog
 
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 def _student_home():
@@ -464,7 +464,7 @@ def _face_login():
         face_status("Scanning face", "Matching your photo against enrolled profiles.", "scanning")
         try:
             image = np.asarray(Image.open(BytesIO(photo.getvalue())).convert("RGB"))
-            matches, _, count = predict_attendance(image)
+            matches, _, count = predict_attendance(image, login_logger=logger)
         except (APIError, RuntimeError, ValueError, OSError):
             logger.exception("student_login_face_match_failed result=error")
             face_status("Scan unavailable", "Retake your photo or try again in a moment.")

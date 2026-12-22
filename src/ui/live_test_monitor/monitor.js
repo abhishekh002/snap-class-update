@@ -346,7 +346,7 @@ export function createMonitor({ verify, interrupted, warn }) {
           else if (item) reportDisturbance(`${item} detected in the camera view`);
         }
         if (faces.length > 1) {
-          if (!active && !verifying) setStatus("Only the registered student should be in view.");
+          if (!active && !verifying) setStatus("Multiple faces detected. Only the registered student should be in view.");
           reportDisturbance("More than one face detected");
           return;
         }
@@ -380,7 +380,7 @@ export function createMonitor({ verify, interrupted, warn }) {
         }
         if (faces.length === 0) {
           if (!active && !verifying && Date.now() - startTime > 2500) {
-            setStatus("Center your face in the camera and look straight ahead.", true);
+            setStatus("No face detected. Center your face in the camera and look straight ahead.", true);
           }
           if (active && Date.now() - startTime > 1500) {
             missingFaceSince ??= Date.now();

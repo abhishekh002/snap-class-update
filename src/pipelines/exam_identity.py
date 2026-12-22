@@ -1,15 +1,15 @@
 """One-to-one exam entry checks. Never store the camera frame or return descriptors."""
 
-import logging
 from base64 import b64decode
 from binascii import Error as Base64Error
 from io import BytesIO
 
 import numpy as np
 from PIL import Image
+from streamlit.logger import get_logger
 
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 def _camera_image(frame: str) -> np.ndarray:
@@ -48,7 +48,8 @@ def verify_exam_face(
             "exam_face_verification user_id=%s matched_face_id=None face_count=%d threshold=%.3f result=blocked reason=face_count",
             user_id, len(encodings), FACE_MATCH_THRESHOLD,
         )
-        raise PermissionError("Keep only your face in view, look at the camera and try again.")
+        reason = "No face detected." if not encodings else "Multiple faces detected."
+        raise PermissionError(f"{reason} Keep only your face in view and try again.")
     observed = np.asarray(encodings[0], dtype=np.float64)
     if observed.shape != (128,) or not np.isfinite(observed).all() or not observed.any():
         logger.warning(

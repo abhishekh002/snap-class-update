@@ -82,6 +82,15 @@ class UITemplateTests(TestCase):
         self.assertIn('id="answered"', html)
         self.assertIn('aria-controls="grid"', html)
 
+    def test_teacher_draft_summary_escapes_input_and_counts_marks(self):
+        html = render_html(
+            "live_test/draft.html", title="Unit <1>", topics=["A & B"],
+            question_count=1, marks=2.5,
+        )
+        self.assertIn("1 question · 2.5 marks", html)
+        self.assertIn("Unit &lt;1&gt;", html)
+        self.assertIn("A &amp; B", html)
+
     def test_session_details_escape_titles_and_show_minutes(self):
         html = render_html(
             "live_test/session.html", title="<b>Networks</b>", course="CS & IT",

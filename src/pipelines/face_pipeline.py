@@ -72,7 +72,7 @@ def train_classifier():
     return get_trained_model() is not None
 
 
-def predict_attendance(class_image_np, candidate_student_ids=None):
+def predict_attendance(class_image_np, candidate_student_ids=None, *, login_logger=None):
     encodings = get_face_embeddings(class_image_np)
     model_data = get_trained_model()
 
@@ -115,7 +115,13 @@ def predict_attendance(class_image_np, candidate_student_ids=None):
             len(closest_matches) > 1
             and closest_matches[1][1] - best_distance <= FACE_MATCH_MARGIN
         )
-        if best_distance <= FACE_MATCH_THRESHOLD and not is_ambiguous:
+        accepted = best_distance <= FACE_MATCH_THRESHOLD and not is_ambiguous
+        if login_logger is not None and len(encodings) == 1:
+            login_logger.info(
+                "student_login_comparison matched_face_id=%s distance=%.6f threshold=%.3f ambiguous=%s",
+                best_student_id if accepted else None, best_distance, FACE_MATCH_THRESHOLD, is_ambiguous,
+            )
+        if accepted:
             detected_students[best_student_id] = True
 
     return detected_students, all_students, len(encodings)

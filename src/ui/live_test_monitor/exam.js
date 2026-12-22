@@ -17,14 +17,35 @@ function send(action, data = {}) {
   message("setComponentValue", {value:{id, action, access:session?.access, ...data}});
 }
 
+// Streamlit retains the latest render arguments. Request them again if the
+// one-time reply was missed, without submitting another frame or attempt.
+function waitForVerification(request, remaining = 9) {
+  setTimeout(() => {
+    if (pending !== request) return;
+    const context = {userId: setup.student_id, eventId: request.id};
+    if (remaining === 1) {
+      console.error("exam_verification_timeout", context);
+      pending = null;
+      failure("verify", "No verification reply reached this browser. Check your connection and retry setup. An existing attempt keeps its original timer.");
+      return;
+    }
+    console.info("exam_verification_refresh", context);
+    write("status", "Waiting for the verification result. Keep your face in view…");
+    message("componentReady", {apiVersion:1});
+    waitForVerification(request, remaining - 1);
+  }, 5000);
+}
+
 const monitor = createMonitor({
   verify: frame => {
+    send("verify", {frame});
+    waitForVerification(pending);
     console.info("exam_face_capture_submitted", {
       userId: String(setup.student_id),
+      eventId: pending.id,
       framePresent: Boolean(frame),
       sessionBefore: {verified: false, exam: false}
     });
-    send("verify", {frame});
   },
   interrupted: reason => {
     if (!session) interruptedBeforeOpen = reason;
@@ -187,23 +208,17 @@ function openExam(reply) {
     threshold: reply.match_threshold,
     status: reply.status
   });
-  if (!verificationAccepted) {
+  if (!verificationAccepted || !matchedFaceId || matchedFaceId !== userId) {
+    console.error("exam_verification_rejected", {userId, matchedFaceId, verificationAccepted});
     failure("verify", "The server could not confirm your face. Please try again.");
     return;
   }
-  if (matchedFaceId !== userId) console.warn("exam_verified_identity_echo_mismatch", {userId, matchedFaceId});
   session = reply;
   answers = reply.answers;
   if (interruptedBeforeOpen || !monitor.activate()) {
     finish("cancelled", interruptedBeforeOpen || "Verification interrupted");
     return;
   }
-  console.info("exam_dashboard_opened", {
-    userId,
-    matchedFaceId,
-    verified: verificationAccepted,
-    cameraActive: Boolean(byId("preview").srcObject)
-  });
   write("student", setup.student_name);
   write("course", reply.course_code);
   write("exam-title", reply.title);
@@ -222,6 +237,11 @@ function openExam(reply) {
   send("opened");
   clockInterval = setInterval(tick, 1000);
   tick();
+  console.info("exam_dashboard_opened", {
+    userId, matchedFaceId, verified: verificationAccepted,
+    cameraActive: preview.srcObject?.getVideoTracks().some(track => track.readyState === "live"),
+    sessionAfter: {exam: !byId("exam").hidden, timer: Boolean(clockInterval)}
+  });
 }
 
 function finish(action, reason = "") {
@@ -305,13 +325,24 @@ function render(args) {
   const reply = args.reply;
   if (!reply) return;
   if (reply.status === "finished" && !finished) { pending = null; receipt(reply); return; }
-  if (!pending || args.reply_id !== pending.id) return;
+  if (!pending || args.reply_id !== pending.id) {
+    if (pending?.action === "verify") console.warn("exam_ignored_reply", {
+      userId: setup.student_id, expected: pending.id, received: args.reply_id, status: reply.status
+    });
+    return;
+  }
   const {action, revision:sentRevision} = pending;
   pending = null;
   if (reply.status === "finished") receipt(reply);
   else if (reply.status === "error") failure(action, reply.message);
   else if (reply.status === "open" && action === "verify") openExam(reply);
+  else if (action === "verify") failure(action, "Unexpected verification response. Please retry setup.");
   else {
+    // A replayed verification reply may carry an older server timestamp.
+    if (action === "opened" && reply.status === "ready" && reply.server_time) {
+      dueAt = Date.now() + (Date.parse(session.ends_at) - Date.parse(reply.server_time));
+      tick();
+    }
     if (reply.status === "saved") {
       saved = sentRevision;
       show("save-failed", false);

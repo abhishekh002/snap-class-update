@@ -42,7 +42,7 @@ def midnight(view: str) -> None:
         "shared/midnight.css", "home/layout.css", "shared/dashboard.css",
         "student/sign_in.css", "student/registration.css", "student/dashboard.css",
         "teacher/auth.css", "teacher/dashboard.css", "teacher/attendance.css",
-        "teacher/course_notes.css", "live_test/schedule.css",
+        "teacher/course_notes.css", "live_test/schedule.css", "live_test/create.css",
     )
     st.html("<style>" + "\n".join(map(read_asset, sheets)) + "</style>")
     st.html(render_html("shared/sunset_controller.html", view=view), unsafe_allow_javascript=True)

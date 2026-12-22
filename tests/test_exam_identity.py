@@ -35,8 +35,8 @@ class ExamIdentityTests(TestCase):
 
     def test_rejects_absent_multiple_wrong_and_invalid_faces(self):
         cases = (
-            ([], "Keep only your face"),
-            ([self.profile, self.profile], "Keep only your face"),
+            ([], "No face detected"),
+            ([self.profile, self.profile], "Multiple faces detected"),
             ([[0.8] * 128], "Face did not match"),
             ([[float("nan")] * 128], "Face could not be verified"),
             ([[1]], "Face could not be verified"),
@@ -45,6 +45,16 @@ class ExamIdentityTests(TestCase):
             with self.subTest(count=len(observed)), self.assertRaisesRegex(PermissionError, message):
                 self.encode.return_value = observed
                 verify_exam_face(self.profile, frame(), student_id=7)
+
+    def test_distance_boundary_and_string_id(self):
+        profile = [0.0, 1.0] + [0.0] * 126
+        self.encode.return_value = [[0.6, *profile[1:]]]
+        result = verify_exam_face(profile, frame(), student_id="7")
+        self.assertIs(result["verified"], True)
+        self.assertEqual(result["matched_face_id"], "7")
+        self.encode.return_value = [[0.600001, *profile[1:]]]
+        with self.assertRaisesRegex(PermissionError, "Face did not match"):
+            verify_exam_face(profile, frame(), student_id="7")
 
     def test_missing_or_invalid_enrollment_is_never_accepted(self):
         for profile in (None, [], [0] * 128, [float("inf")] * 128, "invalid"):

@@ -1,0 +1,59 @@
+/* The teacher builder is rendered in a dialog outside .stApp. */
+[data-testid="stDialog"] > div:has(> [role="dialog"] [class*="st-key-nx_test_builder_"]) {
+  max-width:880px;
+}
+[data-testid="stDialog"] [class*="st-key-nx_test_builder_"] {
+  & [role="tablist"] {
+    display:flex; gap:4px; padding:4px; border:0; background:var(--nx-inset); border-radius:13px;
+  }
+  & [role="tablist"]::after {display:none}
+  & [role="tab"] {
+    flex:1 1 auto; justify-content:center; color:var(--nx-muted); border-radius:10px;
+    min-height:38px; padding:6px 4px;
+  }
+  & [role="tab"] p {color:inherit; font-size:14px; font-weight:600}
+  & [role="tab"]:hover {background:#ffffff0c; color:var(--nx-ink)}
+  & [role="tab"][aria-selected="true"] {background:#39315e; color:#e2d9ff}
+  & [role="tab"] > div:empty {display:none}
+  & [role="tab"]:focus-visible {outline:2px solid var(--nx-amber); outline-offset:-2px}
+  & [data-testid="stVerticalBlock"] {gap:12px}
+  & [data-testid="stCaptionContainer"] p {font-size:13px}
+  & [data-testid="stFileUploaderDropzone"] {
+    padding:16px; background:#9b7bff0b; border:1px dashed #a589ffb0;
+  }
+  & [data-testid="stFileUploaderDropzone"] button {color:var(--nx-ink)}
+  & [data-testid="stFileUploaderDropzone"] button[kind="secondary"] {
+    background:#39315e; border-color:#9b7bff80; border-radius:10px; min-height:40px;
+  }
+  & [data-testid="stFileUploaderDropzone"] button[kind="secondary"]:hover {background:#51437f}
+  & [data-testid="stFileUploaderDropzoneInstructions"] span {
+    color:var(--nx-muted); white-space:normal; overflow-wrap:anywhere;
+  }
+  & [data-testid="stNumberInputContainer"] button {color:var(--nx-muted); background:transparent}
+  & [data-testid="stNumberInputContainer"] button:hover {background:#ffffff12; color:var(--nx-ink)}
+  & :is([data-testid="stDateInputField"],[data-testid="stTimeInputTimeDisplay"]) {
+    background:var(--nx-inset); color:var(--nx-ink); border:1px solid var(--nx-line);
+    border-radius:12px; min-height:42px;
+  }
+  & :is([data-testid="stDateInputField"],[data-testid="stTimeInputTimeDisplay"]) :is(button,[data-type]) {
+    color:var(--nx-ink);
+  }
+  & :is([data-testid="stDateInputField"],[data-testid="stTimeInputTimeDisplay"]) [data-type]:focus {
+    background:#51437f;
+  }
+  & [data-testid="stExpander"] summary {background:var(--nx-inset); color:var(--nx-ink)}
+  & [data-testid="stExpander"] summary:hover {background:#262a4c}
+  & [data-testid="stExpander"] details[open] summary {background:#292b50; color:#d8ceff}
+  & .nx-test-draft {
+    display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between;
+    padding:16px; background:var(--nx-inset); border-radius:14px; overflow-wrap:anywhere;
+  }
+  & .nx-test-draft h3 {font-size:18px; margin:0}
+  & .nx-test-draft p {margin:4px 0 0; color:var(--nx-muted); font-size:14px}
+  & .nx-test-draft strong {color:#cfc1ff; font-size:14px}
+  @media(max-width:430px) {
+    & [role="tablist"] {gap:2px}
+    & [role="tab"] p {font-size:12px}
+    & [data-testid="stFileUploaderDropzone"] {padding:12px}
+  }
+}
