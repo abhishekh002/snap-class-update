@@ -17,7 +17,7 @@ from storage3.exceptions import StorageApiError
 
 from src.ai.digitizer import digitize_blackboard_image, generate_study_notes
 from src.ai.document_reader import extract_document_text
-from src.ai.live_test_generator import generate_live_test_questions
+from src.ai.live_test_generator import MAX_TEST_SOURCE_CHARS, generate_live_test_questions
 from src.database.live_tests_db import (
     begin_live_test,
     create_live_test,
@@ -33,7 +33,7 @@ from src.database.live_tests_db import (
 )
 from src.database.notes_db import create_note
 from src.ai.gemini_grader import evaluate_theory_answer
-from src.ui import UI_DIR, show_css
+from src.ui import UI_DIR, render_html, show_css
 
 
 LOCAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -68,30 +68,37 @@ def _new_draft_question(kind: str) -> dict:
 
 
 def _teacher_source_material(note: dict, note_text: str, teacher: dict) -> str:
-    """Upload and extract teacher-provided source material for tests or course notes."""
+    """Read a private test upload, falling back to the original note when removed."""
     note_id = str(note["id"])
+    standalone = bool(note.get("_standalone_external"))
     upload_key = f"live_test_source_upload_{note_id}"
     digest_key = f"live_test_source_digest_{note_id}"
     source_key = f"live_test_source_text_{note_id}"
     extracted_key = f"live_test_source_editor_{note_id}"
+    error_key = f"live_test_source_error_{note_id}"
     notes_key = f"live_test_generated_notes_{note_id}"
     notes_text_key = f"live_test_generated_notes_editor_{note_id}"
     notes_title_key = f"live_test_generated_notes_title_{note_id}"
-
-    panel_open = bool(st.session_state.get(upload_key)) or bool(st.session_state.get(notes_key))
     source_text = note_text.strip()
-    uploaded_file = None
-    with st.expander("Use external material (optional)", expanded=panel_open):
-        st.caption(
-            "The uploaded source is private to teachers; only your reviewed test is shared with students."
-            if note.get("_standalone_external")
-            else "Upload a source for AI test questions, or turn it into a course note."
+
+    if not standalone:
+        st.caption(f"{note.get('subject_name', 'Course')} · {note.get('title', 'Course note')}")
+    if standalone or not source_text:
+        st.markdown("**Upload your syllabus or class notes to generate exam questions.**")
+        panel = st.container(gap="small")
+    else:
+        panel = st.expander(
+            "Upload a syllabus or different notes",
+            expanded=bool(st.session_state.get(upload_key)),
+            icon=":material/upload_file:",
         )
+
+    with panel:
         uploaded_file = st.file_uploader(
-            "Upload external material",
+            "Upload a syllabus or class notes",
             type=["pdf", "docx", "pptx", "txt", "md", "csv", "png", "jpg", "jpeg", "webp"],
             key=upload_key,
-            help="PDF, Word, PowerPoint, TXT, Markdown, CSV, and common image files are supported. Scanned PDFs need OCR first.",
+            label_visibility="collapsed",
         )
         if uploaded_file is not None:
             payload = uploaded_file.getvalue()
@@ -100,42 +107,56 @@ def _teacher_source_material(note: dict, note_text: str, teacher: dict) -> str:
                 st.session_state[notes_key] = ""
                 st.session_state[notes_text_key] = ""
                 st.session_state[notes_title_key] = Path(uploaded_file.name).stem + " Study Notes"
+                st.session_state.pop(error_key, None)
                 try:
-                    if Path(uploaded_file.name).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
-                        mime_type = uploaded_file.type or "image/jpeg"
-                        extracted = digitize_blackboard_image(payload, mime_type)
-                    else:
-                        extracted = extract_document_text(uploaded_file.name, payload)
+                    with st.spinner("Reading your file…"):
+                        if Path(uploaded_file.name).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                            extracted = digitize_blackboard_image(payload, uploaded_file.type or "image/jpeg")
+                        else:
+                            extracted = extract_document_text(uploaded_file.name, payload)
+                    if not extracted.strip():
+                        raise ValueError("No readable text was found.")
                 except Exception as error:
-                    st.session_state[digest_key] = digest
-                    st.session_state[source_key] = ""
-                    st.error(f"Could not read {uploaded_file.name}: {error}")
-                else:
-                    st.session_state[digest_key] = digest
-                    st.session_state[source_key] = extracted
-                    st.session_state[extracted_key] = extracted
-            source_text = st.session_state.get(source_key, "")
-            if source_text:
-                source_text = st.text_area(
-                    "Review extracted text used by AI",
-                    key=extracted_key,
-                    height=160,
-                    help="Text may be shortened to fit the AI context when generating test questions.",
-                ).strip()
+                    st.session_state[error_key] = str(error)
+                    extracted = ""
+                st.session_state[digest_key] = digest
+                st.session_state[source_key] = extracted
+                st.session_state[extracted_key] = extracted
+
+            if error_key in st.session_state:
+                st.error(f"Could not read this file. {st.session_state[error_key]} Remove it and try another file.")
+                source_text = ""
+            else:
+                # An empty edit must leave the editor accessible so teachers can fix it.
+                st.session_state.setdefault(extracted_key, st.session_state[source_key])
+                with st.expander("Check and edit extracted text", icon=":material/description:"):
+                    source_text = st.text_area(
+                        "Text for question generation", key=extracted_key, height=160,
+                    ).strip()
                 st.session_state[source_key] = source_text
-                st.caption(f"{len(source_text):,} readable characters from {uploaded_file.name}")
-        elif source_text:
-            st.caption(f"Using the current course note as the source · {len(source_text):,} characters.")
+                if source_text:
+                    st.caption(f"Ready to generate · {len(source_text):,} characters extracted")
+                else:
+                    st.warning("Enter text in the editor above or choose another file.")
+        else:
+            if st.session_state.pop(digest_key, None) is not None:
+                for key in (source_key, extracted_key, error_key, notes_key, notes_text_key, notes_title_key):
+                    st.session_state.pop(key, None)
+            if standalone:
+                st.caption("Use a PDF with selectable text, slides, a document or a clear photo. Students won’t see the file.")
+            else:
+                st.caption("Use a PDF with selectable text, slides, a document or a clear photo.")
 
-        if notes_key in st.session_state and st.session_state[notes_key] is None:
-            st.session_state[notes_text_key] = ""
-            st.session_state[notes_key] = ""
+    if not standalone and uploaded_file is None and source_text:
+        st.caption("Questions will use the selected course note.")
+    if len(source_text) > MAX_TEST_SOURCE_CHARS:
+        st.warning(f"Only the first {MAX_TEST_SOURCE_CHARS:,} characters will be used. Put key topics first or upload a shorter file.")
 
-        if not note.get("_standalone_external"):
+    if not standalone:
+        with st.expander("Create study notes from this material", expanded=bool(st.session_state.get(notes_key))):
             if notes_key in st.session_state and st.session_state[notes_key] is None:
                 st.session_state[notes_text_key] = ""
                 st.session_state[notes_key] = ""
-            st.markdown("##### Convert source into course notes")
             default_note_title = (
                 Path(uploaded_file.name).stem + " Study Notes"
                 if uploaded_file is not None else f"{note.get('title', 'Course')} Study Notes"
@@ -189,6 +210,317 @@ def _teacher_source_material(note: dict, note_text: str, teacher: dict) -> str:
     return source_text
 
 
+_SETUP, _REVIEW, _PUBLISH = ("1 · Setup", "2 · Questions", "3 · Publish")
+
+
+def _test_setup(note: dict, note_text: str, teacher: dict, draft: dict | None) -> dict | None:
+    """Return a new draft only when generation or manual creation succeeds."""
+    note_id = note["id"]
+    source_text = _teacher_source_material(note, note_text, teacher)
+    title = st.text_input(
+        "Test title", value=draft["title"] if draft else "",
+        placeholder="Unit 1 assessment", key=f"live_test_title_{note_id}",
+    ).strip()
+    topics_text = st.text_area(
+        "Topics", value=", ".join(draft["topics"]) if draft else "",
+        placeholder="Enter topics separated by commas or new lines",
+        height=68, key=f"live_test_topics_{note_id}",
+    )
+    topics = [topic.strip() for topic in topics_text.replace("\n", ",").split(",") if topic.strip()]
+
+    count_col, type_col, difficulty_col = st.columns(3)
+    question_count = count_col.number_input(
+        "Questions to generate", min_value=1, max_value=40, value=10,
+        step=1, key=f"live_test_count_{note_id}",
+    )
+    question_mix = type_col.selectbox(
+        "Question types", ["Mixed", "MCQ", "Theory"],
+        key=f"live_test_mix_{note_id}",
+    )
+    difficulty = difficulty_col.selectbox(
+        "Difficulty", ["Easy", "Medium", "Hard"], index=1,
+        key=f"live_test_difficulty_{note_id}",
+    )
+    if draft:
+        draft.update(title=title, topics=topics)
+        st.caption("Changes to the title and topics apply to your draft. Generating again replaces its questions.")
+    elif not title or not topics:
+        st.caption("Enter a title and at least one topic to continue. You can write questions without a file.")
+    elif not source_text:
+        st.caption("Upload a readable syllabus or notes for AI generation, or write your own questions.")
+
+    generate_col, manual_col = st.columns(2)
+    generate_clicked = generate_col.button(
+        "Regenerate questions" if draft else "Generate questions",
+        type="primary", icon=":material/auto_awesome:",
+        key=f"generate_live_test_{note_id}",
+        disabled=not title or not topics or not source_text, width="stretch",
+    )
+    if draft:
+        if manual_col.button("Review draft", icon=":material/edit_note:", width="stretch",
+                             key=f"resume_live_test_{note_id}"):
+            return draft
+    elif manual_col.button(
+        "Write manually", icon=":material/edit_note:", key=f"manual_live_test_{note_id}",
+        disabled=not title or not topics, width="stretch",
+    ):
+        return {
+            "draft_id": uuid4().hex[:10], "title": title, "topics": topics,
+            "questions": [_new_draft_question("mcq")],
+        }
+
+    if generate_clicked:
+        try:
+            with st.spinner("Creating and checking the test questions…"):
+                questions = generate_live_test_questions(
+                    note_text=source_text, topics=topics, question_count=int(question_count),
+                    difficulty=difficulty, question_mix=question_mix,
+                )
+        except (RuntimeError, ValueError, errors.APIError) as error:
+            st.error(f"Could not generate the test: {error}")
+        else:
+            return {
+                "draft_id": uuid4().hex[:10], "title": title, "topics": topics,
+                "questions": [{**q, "_editor_id": uuid4().hex[:10]} for q in questions],
+            }
+    return None
+
+
+def _review_test_questions(note: dict, draft: dict) -> None:
+    draft_id = draft["draft_id"]
+    reviewed_questions = []
+    draft_action = None
+    for index, question in enumerate(draft["questions"]):
+        kind = question.get("type", "mcq")
+        question_label = "MCQ" if kind == "mcq" else "Theory"
+        with st.expander(f"Question {index + 1} · {question_label}", expanded=index == 0):
+            question_key = f"live_test_q_{note['id']}_{draft_id}_{question['_editor_id']}"
+            type_col, marks_col = st.columns(2)
+            type_choice = type_col.selectbox(
+                "Question type", ["MCQ", "Theory"],
+                index=0 if kind == "mcq" else 1,
+                key=f"{question_key}_type",
+            )
+            question_text = st.text_area(
+                "Question", value=question.get("question", ""), key=f"{question_key}_text", height=74
+            )
+            if type_choice == "MCQ":
+                options = []
+                initial_options = question.get("options") or ["", "", "", ""]
+                for row in (0, 2):
+                    for offset, column in enumerate(st.columns(2)):
+                        option_index = row + offset
+                        options.append(column.text_input(
+                            f"Option {chr(65 + option_index)}",
+                            value=initial_options[option_index],
+                            key=f"{question_key}_option_{option_index}",
+                        ))
+                correct_label = st.selectbox(
+                    "Correct answer", ["A", "B", "C", "D"],
+                    index=int(question.get("answer_index", 0)),
+                    key=f"{question_key}_answer",
+                )
+                marks = marks_col.number_input(
+                    "Maximum marks", min_value=0.5, max_value=100.0,
+                    value=float(question.get("marks", question.get("points", 1))),
+                    step=0.5, key=f"{question_key}_marks",
+                )
+                negative_enabled = st.checkbox(
+                    "Use negative marking for a wrong answer",
+                    value=float(question.get("negative_marks", 0)) > 0,
+                    key=f"{question_key}_negative_enabled",
+                )
+                negative_marks = 0.0
+                if negative_enabled:
+                    negative_marks_key = f"{question_key}_negative_marks"
+                    default_negative_marks = max(
+                        0.5,
+                        min(float(question.get("negative_marks", 0.5)) or 0.5, float(marks)),
+                    )
+                    try:
+                        saved_negative_marks = float(
+                            st.session_state.get(negative_marks_key, default_negative_marks)
+                        )
+                    except (TypeError, ValueError):
+                        saved_negative_marks = default_negative_marks
+                    st.session_state[negative_marks_key] = max(
+                        0.5, min(saved_negative_marks, float(marks))
+                    )
+                    negative_marks = st.number_input(
+                        "Marks deducted for a wrong answer",
+                        min_value=0.5, max_value=float(marks),
+                        step=0.5, key=negative_marks_key,
+                    )
+                explanation = st.text_area(
+                    "Teacher explanation", value=question.get("explanation", ""),
+                    key=f"{question_key}_explanation", height=70,
+                )
+                reviewed_questions.append({
+                    "type": "mcq", "question": question_text.strip(),
+                    "options": [option.strip() for option in options],
+                    "answer_index": "ABCD".index(correct_label),
+                    "marks": marks, "negative_marks": negative_marks,
+                    "explanation": explanation.strip(),
+                })
+            else:
+                max_marks = marks_col.number_input(
+                    "Maximum marks", min_value=0.5, max_value=100.0,
+                    value=float(question.get("max_marks", question.get("marks", 5))),
+                    step=0.5, key=f"{question_key}_max_marks",
+                )
+                model_answer = st.text_area(
+                    "Model answer", value=question.get("model_answer", ""),
+                    key=f"{question_key}_model_answer",
+                )
+                key_points_text = st.text_area(
+                    "Key points or keywords (one per line)",
+                    value="\n".join(question.get("key_points", [])),
+                    key=f"{question_key}_key_points",
+                )
+                word_limit_enabled = st.checkbox(
+                    "Set a word limit",
+                    value=question.get("word_limit") is not None,
+                    key=f"{question_key}_word_limit_enabled",
+                )
+                word_limit = None
+                if word_limit_enabled:
+                    word_limit = st.number_input(
+                        "Word limit", min_value=1, max_value=5000,
+                        value=int(question.get("word_limit") or 500), step=10,
+                        key=f"{question_key}_word_limit",
+                    )
+                reviewed_questions.append({
+                    "type": "theory", "question": question_text.strip(),
+                    "max_marks": max_marks, "model_answer": model_answer.strip(),
+                    "key_points": [line.strip() for line in key_points_text.splitlines() if line.strip()],
+                    "word_limit": int(word_limit) if word_limit is not None else None,
+                })
+
+            with st.container(horizontal=True, gap="small"):
+                move_up = st.button("Move up", key=f"{question_key}_up", disabled=index == 0)
+                move_down = st.button(
+                    "Move down", key=f"{question_key}_down",
+                    disabled=index >= len(draft["questions"]) - 1,
+                )
+                delete_question = st.button("Delete", key=f"{question_key}_delete", icon=":material/delete:")
+            if delete_question:
+                draft_action = ("delete", index)
+            if move_up or move_down:
+                draft_action = ("move", index - 1 if move_up else index + 1, index)
+
+    draft["questions"] = [
+        {**item, "_editor_id": draft_item["_editor_id"]}
+        for item, draft_item in zip(reviewed_questions, draft["questions"])
+    ]
+    if draft_action:
+        if draft_action[0] == "delete":
+            draft["questions"].pop(draft_action[1])
+        else:
+            _, target, index = draft_action
+            draft["questions"][target], draft["questions"][index] = (
+                draft["questions"][index], draft["questions"][target]
+            )
+        st.rerun(scope="fragment")
+    add_mcq_col, add_theory_col = st.columns(2)
+    if add_mcq_col.button("Add MCQ", icon=":material/add:", key=f"add_mcq_{draft_id}", width="stretch"):
+        draft["questions"].append(_new_draft_question("mcq"))
+        st.rerun(scope="fragment")
+    if add_theory_col.button("Add theory question", icon=":material/add:", key=f"add_theory_{draft_id}", width="stretch"):
+        draft["questions"].append(_new_draft_question("theory"))
+        st.rerun(scope="fragment")
+
+
+def _publish_test(note: dict, draft: dict) -> None:
+    note_id = note["id"]
+    draft_id = draft["draft_id"]
+    reviewed_questions = draft["questions"]
+    today = datetime.now(LOCAL_TIMEZONE).date()
+    st.markdown("**Test schedule · India time (IST)**")
+    date_col, time_col, duration_col = st.columns(3)
+    test_date = date_col.date_input(
+        "Start date", value=today + timedelta(days=1), min_value=today,
+        key=f"live_test_date_{note_id}",
+    )
+    test_time = time_col.time_input(
+        "Start time", value=time(9, 0), format="12h", key=f"live_test_time_{note_id}",
+    )
+    duration_minutes = duration_col.number_input(
+        "Duration (minutes)", min_value=15, max_value=480, value=60,
+        step=15, key=f"live_test_minutes_{note_id}",
+    )
+    local_start = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE)
+    local_deadline = local_start + timedelta(minutes=duration_minutes)
+    if st.checkbox("Set a different submission deadline", key=f"live_test_custom_deadline_{note_id}"):
+        end_date_col, end_time_col = st.columns(2)
+        deadline_date = end_date_col.date_input(
+            "End date", value=local_deadline.date(), min_value=today,
+            key=f"live_test_deadline_date_{note_id}",
+        )
+        deadline_time = end_time_col.time_input(
+            "End time", value=local_deadline.time(), format="12h",
+            key=f"live_test_deadline_time_{note_id}",
+        )
+        local_deadline = datetime.combine(deadline_date, deadline_time, tzinfo=LOCAL_TIMEZONE)
+    st.caption(
+        f"Submissions close on {local_deadline.strftime('%d %b %Y at %I:%M %p')} IST. "
+        "Students who start late have until this deadline or the end of their timer, whichever comes first."
+    )
+    show_mcq_correct_answers = st.checkbox(
+        "Show correct MCQ answers after results are published",
+        key=f"show_live_test_answers_{note_id}_{draft_id}",
+    )
+    st.caption("Publishing adds this test to Live Tests for students enrolled in this course.")
+    if st.button(
+        "Publish live test", type="primary", icon=":material/send:",
+        key=f"publish_live_test_{note_id}_{draft_id}", width="stretch",
+    ):
+        if not draft["title"] or not draft["topics"]:
+            st.error("Add a test title and at least one topic in Setup before publishing.")
+        elif local_start <= datetime.now(LOCAL_TIMEZONE):
+            current_time = datetime.now(LOCAL_TIMEZONE).strftime("%d %b %Y, %I:%M %p")
+            st.error(
+                f"That start time has passed. Choose a future date and time in "
+                f"India time. Current time: {current_time}."
+            )
+        elif local_deadline <= local_start:
+            st.error("Choose a submission deadline later than the test start time.")
+        elif local_deadline <= datetime.now(LOCAL_TIMEZONE):
+            st.error("Choose a submission deadline in the future.")
+        elif not reviewed_questions:
+            st.error("Add at least one question before publishing.")
+        elif any(
+            not question["question"]
+            or (
+                question["type"] == "mcq"
+                and any(not option for option in question["options"])
+            )
+            or (
+                question["type"] == "theory"
+                and not question["model_answer"]
+            )
+            for question in reviewed_questions
+        ):
+            st.error("Complete each question, all MCQ options, and every theory model answer before publishing.")
+        else:
+            try:
+                create_live_test(
+                    note=note,
+                    title=draft["title"],
+                    topics=draft["topics"],
+                    scheduled_start=local_start,
+                    scheduled_end=local_deadline,
+                    duration_minutes=duration_minutes,
+                    questions=[{k: v for k, v in question.items() if k != "_editor_id"} for question in reviewed_questions],
+                    show_mcq_correct_answers=show_mcq_correct_answers,
+                )
+            except (APIError, PermissionError, RuntimeError, ValueError) as error:
+                st.error(f"Could not publish the live test: {error}")
+            else:
+                st.session_state.pop(f"live_test_draft_{note_id}", None)
+                st.success("Standalone live test published for this course." if note.get("_standalone_external") else "Live test published in this course.")
+                st.rerun()
+
+
 def _teacher_live_test_tab(note: dict, note_text: str) -> None:
     teacher = st.session_state.get("teacher_data") or {}
     teacher_id = teacher.get("teacher_id") or teacher.get("id")
@@ -196,366 +528,77 @@ def _teacher_live_test_tab(note: dict, note_text: str) -> None:
         st.error("Log in as this course's teacher to schedule a live test.")
         return
 
-    st.markdown("#### Schedule a course test")
-    st.caption(
-        "Create MCQ and written Theory questions manually, or generate a mixed draft with AI. "
-        "Review and edit every question, answer key, model answer, and mark value before publishing."
-    )
-    source_text = _teacher_source_material(note, note_text, teacher)
-    now_local = datetime.now(LOCAL_TIMEZONE)
-    local_today = now_local.date()
-    title = st.text_input("Test title", key=f"live_test_title_{note['id']}")
-    topics_text = st.text_area(
-        "Topics to include (separate topics with commas or new lines)",
-        key=f"live_test_topics_{note['id']}",
-        placeholder="For example: Photosynthesis, cellular respiration, energy transfer",
-    )
-    schedule_col, duration_col, count_col = st.columns(3)
-    with schedule_col:
-        test_date = st.date_input(
-            "Test date",
-            value=local_today + timedelta(days=1),
-            min_value=local_today,
-            key=f"live_test_date_{note['id']}",
-        )
-        test_time = st.time_input(
-            "Start time (India time)",
-            value=time(9, 0),
-            format="12h",
-            key=f"live_test_time_{note['id']}",
-        )
-    with duration_col:
-        duration_hours = st.number_input(
-            "Duration (hours)", min_value=0.25, max_value=8.0, value=1.0,
-            step=0.25, key=f"live_test_duration_{note['id']}"
-        )
-    with count_col:
-        question_count = st.number_input(
-            "AI question count", min_value=1, max_value=40, value=10,
-            step=1, key=f"live_test_count_{note['id']}"
-        )
-    default_deadline = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE) + timedelta(
-        minutes=int(round(float(duration_hours) * 60))
-    )
-    st.markdown("**Test availability end**")
-    deadline_date_col, deadline_time_col = st.columns(2)
-    with deadline_date_col:
-        deadline_date = st.date_input(
-            "End date",
-            value=default_deadline.date(),
-            min_value=local_today,
-            key=f"live_test_deadline_date_{note['id']}",
-        )
-    with deadline_time_col:
-        deadline_time = st.time_input(
-            "End time (India time)",
-            value=default_deadline.time().replace(tzinfo=None),
-            format="12h",
-            key=f"live_test_deadline_time_{note['id']}",
-        )
-    st.caption(
-        "Students can start and submit only before this date and time. "
-        "After it passes, students who did not take the test will see “You missed this test.”"
-    )
-    generate_col, type_col, difficulty_col = st.columns(3)
-    with type_col:
-        question_mix = st.selectbox(
-            "AI question types", ["Mixed", "MCQ", "Theory"],
-            key=f"live_test_mix_{note['id']}",
-        )
-    with difficulty_col:
-        difficulty = st.selectbox(
-            "AI difficulty", ["Easy", "Medium", "Hard"], index=1,
-            key=f"live_test_difficulty_{note['id']}",
-        )
-
-    topics = [
-        topic.strip()
-        for topic in topics_text.replace("\n", ",").split(",")
-        if topic.strip()
-    ]
-    draft_key = f"live_test_draft_{note['id']}"
-    with generate_col:
-        generate_clicked = st.button(
-            "Generate with AI",
-            type="primary",
-            key=f"generate_live_test_{note['id']}",
-            disabled=not title.strip() or not topics or not source_text,
-            width="stretch",
-        )
-    manual_col, _ = st.columns([1, 2])
-    with manual_col:
-        manual_clicked = st.button(
-            "Create questions manually",
-            key=f"manual_live_test_{note['id']}",
-            disabled=not title.strip() or not topics,
-            width="stretch",
-        )
-
-    if generate_clicked:
-        try:
-            with st.spinner("Creating and checking the test questions…"):
-                questions = generate_live_test_questions(
-                    note_text=source_text,
-                    topics=topics,
-                    question_count=int(question_count),
-                    difficulty=difficulty,
-                    question_mix=question_mix,
-                )
-        except (RuntimeError, ValueError, errors.APIError) as error:
-            st.error(f"Could not generate the test: {error}")
-        else:
-            st.session_state[draft_key] = {
-                "draft_id": uuid4().hex[:10],
-                "title": title.strip(),
-                "topics": topics,
-                "questions": [
-                    {**question, "_editor_id": uuid4().hex[:10]}
-                    for question in questions
-                ],
-            }
-    elif manual_clicked:
-        st.session_state[draft_key] = {
-            "draft_id": uuid4().hex[:10],
-            "title": title.strip(),
-            "topics": topics,
-            "questions": [_new_draft_question("mcq")],
-        }
-
+    note_id = note["id"]
+    draft_key = f"live_test_draft_{note_id}"
+    tab_key = f"nx_test_builder_{note_id}"
     draft = st.session_state.get(draft_key)
+    # Keep all three tab bodies mounted so uploads and in-progress edits survive navigation.
+    next_tab = st.session_state.pop(f"{tab_key}_next", None)
+    if next_tab:
+        st.session_state[tab_key] = next_tab
+    setup, review, publish = st.tabs([_SETUP, _REVIEW, _PUBLISH], key=tab_key, on_change="rerun")
+    with setup:
+        new_draft = _test_setup(note, note_text, teacher, draft)
+        if new_draft:
+            st.session_state[draft_key] = new_draft
+            st.session_state[f"{tab_key}_next"] = _REVIEW
+            st.rerun(scope="fragment")
+
     if draft:
-        for question in draft["questions"]:
-            question.setdefault("_editor_id", uuid4().hex[:10])
-            question.setdefault("type", "mcq")
-        st.session_state[draft_key] = draft
-        st.markdown("#### Review and edit test questions")
-        st.caption(
-            f"{len(draft['questions'])} questions · set the type, marks, and order before publishing · "
-            f"{', '.join(draft['topics'])}"
-        )
-        draft_id = draft["draft_id"]
-        reviewed_questions = []
-        draft_action = None
-        for index, question in enumerate(draft["questions"]):
-            kind = question.get("type", "mcq")
-            with st.expander(f"Question {index + 1} · {kind.upper()}", expanded=index == 0):
-                question_key = f"live_test_q_{note['id']}_{draft_id}_{question['_editor_id']}"
-                type_choice = st.selectbox(
-                    "Question type", ["MCQ", "Theory"],
-                    index=0 if kind == "mcq" else 1,
-                    key=f"{question_key}_type",
-                )
-                question_text = st.text_area(
-                    "Question", value=question.get("question", ""), key=f"{question_key}_text"
-                )
-                if type_choice == "MCQ":
-                    options = [
-                        st.text_input(
-                            f"Option {chr(65 + option_index)}",
-                            value=(question.get("options") or ["", "", "", ""])[option_index],
-                            key=f"{question_key}_option_{option_index}",
-                        )
-                        for option_index in range(4)
-                    ]
-                    correct_label = st.selectbox(
-                        "Correct answer", ["A", "B", "C", "D"],
-                        index=int(question.get("answer_index", 0)),
-                        key=f"{question_key}_answer",
-                    )
-                    marks = st.number_input(
-                        "Maximum marks", min_value=0.5, max_value=100.0,
-                        value=float(question.get("marks", question.get("points", 1))),
-                        step=0.5, key=f"{question_key}_marks",
-                    )
-                    negative_enabled = st.checkbox(
-                        "Use negative marking for a wrong answer",
-                        value=float(question.get("negative_marks", 0)) > 0,
-                        key=f"{question_key}_negative_enabled",
-                    )
-                    negative_marks = 0.0
-                    if negative_enabled:
-                        negative_marks_key = f"{question_key}_negative_marks"
-                        default_negative_marks = max(
-                            0.5,
-                            min(float(question.get("negative_marks", 0.5)) or 0.5, float(marks)),
-                        )
-                        try:
-                            saved_negative_marks = float(
-                                st.session_state.get(negative_marks_key, default_negative_marks)
-                            )
-                        except (TypeError, ValueError):
-                            saved_negative_marks = default_negative_marks
-                        st.session_state[negative_marks_key] = max(
-                            0.5, min(saved_negative_marks, float(marks))
-                        )
-                        negative_marks = st.number_input(
-                            "Marks deducted for a wrong answer",
-                            min_value=0.5, max_value=float(marks),
-                            step=0.5, key=negative_marks_key,
-                        )
-                    explanation = st.text_area(
-                        "Teacher explanation", value=question.get("explanation", ""),
-                        key=f"{question_key}_explanation",
-                    )
-                    reviewed_questions.append({
-                        "type": "mcq", "question": question_text.strip(),
-                        "options": [option.strip() for option in options],
-                        "answer_index": "ABCD".index(correct_label),
-                        "marks": marks, "negative_marks": negative_marks,
-                        "explanation": explanation.strip(),
-                    })
-                else:
-                    max_marks = st.number_input(
-                        "Maximum marks", min_value=0.5, max_value=100.0,
-                        value=float(question.get("max_marks", question.get("marks", 5))),
-                        step=0.5, key=f"{question_key}_max_marks",
-                    )
-                    model_answer = st.text_area(
-                        "Model answer", value=question.get("model_answer", ""),
-                        key=f"{question_key}_model_answer",
-                    )
-                    key_points_text = st.text_area(
-                        "Key points or keywords (one per line)",
-                        value="\n".join(question.get("key_points", [])),
-                        key=f"{question_key}_key_points",
-                    )
-                    word_limit_enabled = st.checkbox(
-                        "Set a word limit",
-                        value=question.get("word_limit") is not None,
-                        key=f"{question_key}_word_limit_enabled",
-                    )
-                    word_limit = None
-                    if word_limit_enabled:
-                        word_limit = st.number_input(
-                            "Word limit", min_value=1, max_value=5000,
-                            value=int(question.get("word_limit") or 500), step=10,
-                            key=f"{question_key}_word_limit",
-                        )
-                    reviewed_questions.append({
-                        "type": "theory", "question": question_text.strip(),
-                        "max_marks": max_marks, "model_answer": model_answer.strip(),
-                        "key_points": [line.strip() for line in key_points_text.splitlines() if line.strip()],
-                        "word_limit": int(word_limit) if word_limit is not None else None,
-                    })
-
-                order_col, delete_col, _ = st.columns([1, 1, 3])
-                move_up = order_col.button("Move up", key=f"{question_key}_up", disabled=index == 0)
-                delete_question = delete_col.button("Delete", key=f"{question_key}_delete")
-                move_down = st.button(
-                    "Move down", key=f"{question_key}_down",
-                    disabled=index >= len(draft["questions"]) - 1,
-                )
-                if delete_question:
-                    draft_action = ("delete", index)
-                if move_up or move_down:
-                    draft_action = ("move", index - 1 if move_up else index + 1, index)
-
-        draft["questions"] = [
-            {**item, "_editor_id": draft_item["_editor_id"]}
-            for item, draft_item in zip(reviewed_questions, draft["questions"])
-        ]
-        if draft_action:
-            if draft_action[0] == "delete":
-                draft["questions"].pop(draft_action[1])
-            else:
-                _, target, index = draft_action
-                draft["questions"][target], draft["questions"][index] = (
-                    draft["questions"][index], draft["questions"][target]
-                )
-            st.session_state[draft_key] = draft
-            st.rerun()
-        st.session_state[draft_key] = draft
-        add_mcq_col, add_theory_col = st.columns(2)
-        if add_mcq_col.button("Add MCQ question", key=f"add_mcq_{draft_id}"):
-            draft["questions"].append(_new_draft_question("mcq"))
-            st.session_state[draft_key] = draft
-            st.rerun()
-        if add_theory_col.button("Add Theory question", key=f"add_theory_{draft_id}"):
-            draft["questions"].append(_new_draft_question("theory"))
-            st.session_state[draft_key] = draft
-            st.rerun()
-        local_start = datetime.combine(test_date, test_time, tzinfo=LOCAL_TIMEZONE)
-        local_deadline = datetime.combine(deadline_date, deadline_time, tzinfo=LOCAL_TIMEZONE)
-        duration_minutes = int(round(float(duration_hours) * 60))
-        total_marks = sum(
-            float(question.get("max_marks", 0))
-            if question.get("type") == "theory" else float(question.get("marks", 0))
-            for question in reviewed_questions
-        )
-        st.info(
-            f"Scheduled for {local_start.strftime('%d %b %Y, %I:%M %p')} India time · "
-            f"Duration: {duration_minutes / 60:g} hour(s) · "
-            f"Deadline: {local_deadline.strftime('%A, %d %b %Y at %I:%M %p')} India time · "
-            f"Total marks: {total_marks:g}."
-        )
-        show_mcq_correct_answers = st.checkbox(
-            "Show correct MCQ answers to students after results are published",
-            key=f"show_live_test_answers_{note['id']}_{draft_id}",
-        )
-        if st.button(
-            "Publish live test to this course",
-            type="primary",
-            key=f"publish_live_test_{note['id']}_{draft_id}",
-        ):
-            if local_start <= datetime.now(LOCAL_TIMEZONE):
-                current_time = datetime.now(LOCAL_TIMEZONE).strftime("%d %b %Y, %I:%M %p")
-                st.error(
-                    f"That start time has passed. Choose a future date and time in "
-                    f"India time. Current time: {current_time}."
-                )
-            elif local_deadline <= local_start:
-                st.error("Choose a submission deadline later than the test start time.")
-            elif local_deadline <= datetime.now(LOCAL_TIMEZONE):
-                st.error("Choose a submission deadline in the future.")
-            elif not reviewed_questions:
-                st.error("Add at least one question before publishing.")
-            elif any(
-                not question["question"]
-                or (
-                    question["type"] == "mcq"
-                    and any(not option for option in question["options"])
-                )
-                or (
-                    question["type"] == "theory"
-                    and not question["model_answer"]
-                )
-                for question in reviewed_questions
+        with review:
+            summary = st.empty()
+            st.caption("Check the wording, answers and marks before scheduling your test.")
+            _review_test_questions(note, draft)
+            if st.button(
+                "Continue to schedule", type="primary", icon=":material/calendar_month:",
+                width="stretch", key=f"live_test_continue_{note_id}", disabled=not draft["questions"],
             ):
-                st.error("Complete each question, all MCQ options, and every theory model answer before publishing.")
-            else:
-                try:
-                    create_live_test(
-                        note=note,
-                        title=draft["title"],
-                        topics=draft["topics"],
-                        scheduled_start=local_start,
-                        scheduled_end=local_deadline,
-                        duration_minutes=duration_minutes,
-                        questions=reviewed_questions,
-                        show_mcq_correct_answers=show_mcq_correct_answers,
-                    )
-                except (APIError, PermissionError, RuntimeError, ValueError) as error:
-                    st.error(f"Could not publish the live test: {error}")
-                else:
-                    st.session_state.pop(draft_key, None)
-                    st.success("Standalone live test published for this course." if note.get("_standalone_external") else "Live test published in this course.")
-                    st.rerun()
+                st.session_state[f"{tab_key}_next"] = _PUBLISH
+                st.rerun(scope="fragment")
+        details = render_html(
+            "live_test/draft.html", title=draft["title"], topics=draft["topics"],
+            question_count=len(draft["questions"]),
+            marks=sum(q.get("max_marks", q.get("marks", 0)) for q in draft["questions"]),
+        )
+        summary.html(details)
+        with publish:
+            st.html(details)
+            _publish_test(note, draft)
+    else:
+        review.info("Go to Setup to generate questions or write your own, then review them here.")
+        publish.info("Create your questions in Setup before scheduling this test.")
 
     standalone = bool(note.get("_standalone_external"))
-    st.markdown("#### Standalone tests for this course" if standalone else "#### Tests scheduled for this course note")
     try:
         tests = get_teacher_live_tests(
-            note_id=None if standalone else str(note["id"]),
+            note_id=None if standalone else str(note_id),
             subject_id=note["subject_id"] if standalone else None,
         )
     except (APIError, PermissionError, RuntimeError) as error:
         st.error(f"Could not load course live tests: {error}")
         return
-    if not tests:
-        st.info("No standalone tests have been scheduled for this course yet." if standalone else "No live tests have been scheduled for this note yet.")
-        return
-    for test in tests:
-        render_teacher_test_panel(test, key_prefix="course_test", in_dialog=True)
+    if tests:
+        label = "Standalone tests for this course" if standalone else "Scheduled tests for this note"
+        with st.expander(f"{label} ({len(tests)})", icon=":material/event:"):
+            for test in tests:
+                render_teacher_test_panel(test, key_prefix="course_test", in_dialog=True)
+
+
+def _session_header(test: dict, deadline: datetime, *, course: str = "", phase: str = "") -> None:
+    start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
+    labels = {
+        "open": "Open now", "upcoming": "Upcoming", "closed": "Closed",
+        "in_progress": "In progress", "submitted": "Submitted", "released": "Results ready",
+        "expired": "Expired", "cancelled": "Cancelled",
+    }
+    date_format = "%d %b %Y · %I:%M %p"
+    st.html(render_html(
+        "live_test/session.html", title=test["title"] if phase else "", course=course,
+        phase=phase, label=labels.get(phase, ""), topics=test.get("topics") or [],
+        start=start.astimezone(LOCAL_TIMEZONE).strftime(date_format),
+        deadline=deadline.astimezone(LOCAL_TIMEZONE).strftime(date_format),
+        duration=int(test["duration_minutes"]),
+    ))
 
 
 @st.fragment
@@ -565,18 +608,13 @@ def render_teacher_test_panel(test: dict, *, key_prefix: str, in_dialog: bool = 
     start_local = start.astimezone(LOCAL_TIMEZONE)
     key = f"{key_prefix}_{test['id']}"
     panel = st.expander(
-        f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} India time",
+        f"{test['title']} · {start_local.strftime('%d %b %Y, %I:%M %p')} IST",
         key=f"{key}_panel", on_change="rerun",
     )
     if not panel.open:
         return
     with panel:
-        deadline_local = live_test_deadline(test).astimezone(LOCAL_TIMEZONE)
-        st.write(f"Topics: {', '.join(test.get('topics') or [])}")
-        st.caption(
-            f"Duration: {int(test['duration_minutes']) / 60:g} hour(s) · "
-            f"Deadline: {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
-        )
+        _session_header(test, live_test_deadline(test))
         try:
             with st.spinner("Loading submissions…"):
                 full_test, attempts = get_teacher_live_test_review(str(test["id"]))
@@ -656,6 +694,8 @@ def render_teacher_live_test_review(test: dict, attempts: list[dict], *, key_pre
     if not submitted:
         return
     st.markdown("##### Review student submissions")
+    if any(question.get("type") == "theory" for question in test.get("questions", [])):
+        st.caption("Review suggested marks for written answers before publishing results.")
     if test.get("results_published"):
         st.success("Results are published to students. You can revise marks and republish.")
     for attempt in submitted:
@@ -952,74 +992,62 @@ def _student_live_test_tab(note: dict) -> None:
         st.info("There are no live tests scheduled for this course note.")
         return
 
-    _render_student_live_test_cards(tests, student_id)
-
-
-def _render_student_live_test_cards(tests: list[dict], student_id: int | str) -> None:
     for test in tests:
-        attempt = test.get("attempt") or {}
-        start = datetime.fromisoformat(test["scheduled_start"].replace("Z", "+00:00"))
-        start_local = start.astimezone(LOCAL_TIMEZONE)
-        duration_minutes = int(test["duration_minutes"])
-        deadline_local = datetime.fromisoformat(test["ends_at"].replace("Z", "+00:00")).astimezone(LOCAL_TIMEZONE)
-        with st.container(border=True):
-            st.markdown(f"### {escape(test['title'])}")
-            st.write(f"Topics: {', '.join(test.get('topics') or [])}")
-            st.caption(
-                f"Starts {start_local.strftime('%A, %d %b %Y at %I:%M %p')} India time · "
-                f"Duration {duration_minutes / 60:g} hour(s) · "
-                f"Deadline {deadline_local.strftime('%A, %d %b %Y at %I:%M %p')} India time"
-            )
-            if test.get("availability") == "open" and not attempt:
-                notification_key = f"live_test_started_toast_{test['id']}_{student_id}"
-                if not st.session_state.get(notification_key):
-                    st.toast(f"{test['title']} has started. You can take it now.", icon="🔔")
-                    st.session_state[notification_key] = True
-            if attempt.get("status") == "submitted":
-                if attempt.get("results_published"):
+        _render_student_live_test_card(test, student_id)
+
+
+def _test_phase(test: dict) -> str:
+    attempt = test.get("attempt") or {}
+    if attempt.get("status") == "submitted" and attempt.get("results_published"):
+        return "released"
+    return attempt.get("status") or test["availability"]
+
+
+def _render_student_live_test_card(test: dict, student_id: int | str, course: str = "") -> None:
+    attempt = test.get("attempt") or {}
+    duration_minutes = int(test["duration_minutes"])
+    deadline = datetime.fromisoformat(test["ends_at"].replace("Z", "+00:00"))
+    with st.container(key=f"nx_live_card_{test['id']}"):
+        _session_header(test, deadline, course=course, phase=_test_phase(test))
+        if test.get("availability") == "open" and not attempt:
+            notification_key = f"live_test_started_toast_{test['id']}_{student_id}"
+            if not st.session_state.get(notification_key):
+                st.toast(f"{test['title']} has started. You can take it now.", icon="🔔")
+                st.session_state[notification_key] = True
+        if attempt.get("status") == "submitted":
+            if attempt.get("results_published"):
+                with st.expander("View marks and feedback"):
                     _render_student_test_results(test, attempt)
-                else:
-                    status = (attempt.get("grading_status") or "").replace("_", " ").title()
-                    if status in {"Checking", "Pending Manual Review"}:
-                        st.info(f"Test submitted. Results are being checked: {status}.")
-                    else:
-                        st.success("Test submitted. Your teacher is reviewing and will publish the results.")
-            elif attempt.get("status") == "cancelled":
-                st.error(f"Attempt cancelled: {attempt.get('cancel_reason') or 'monitoring detected an interruption'}.")
-            elif attempt.get("status") == "expired":
-                st.warning("This test attempt expired. Answers cannot be submitted after the test timer or teacher-set deadline.")
-            elif test["availability"] == "upcoming":
-                st.info("This live test is not open yet.")
-            elif test["availability"] == "closed":
-                st.warning("You missed this test. The submission deadline has passed; starting and submitting are closed.")
             else:
-                attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
-                st.info(
-                    "**Before starting** — Share your entire screen and allow the camera and microphone. "
-                    "A fresh camera image will be matched to your registered face before the test opens. "
-                    "A new timer starts after verification. Resuming keeps the original deadline.\n\n"
-                    "**During the test** — Stay in camera view and face the screen. Put phones, books and "
-                    "remotes away. Switching tabs or apps, leaving full screen or stopping screen sharing "
-                    "cancels your attempt immediately. You may get warnings for visible prohibited items, "
-                    "another person, speech, leaving camera view, sustained movement or looking away for "
-                    "too long. Brief natural movement is okay. After three warnings, another disturbance "
-                    "cancels your test."
-                )
-                _start_controls(str(test["id"]), student_id, attempt_text, test["title"], duration_minutes)
+                status = (attempt.get("grading_status") or "").replace("_", " ").title()
+                if status in {"Checking", "Pending Manual Review"}:
+                    st.caption("Your answers are being reviewed.")
+                else:
+                    st.caption("Your marks will appear here when your teacher publishes them.")
+        elif attempt.get("status") == "cancelled":
+            st.error(f"Attempt cancelled: {attempt.get('cancel_reason') or 'monitoring detected an interruption'}.")
+        elif attempt.get("status") == "expired":
+            st.caption("The time for this attempt has ended.")
+        elif test["availability"] == "closed":
+            st.caption("The submission deadline has passed.")
+        elif test["availability"] == "open":
+            attempt_text = "Resume test" if attempt.get("status") == "in_progress" else "Start live test"
+            st.html(render_html("live_test/instructions.html"))
+            _start_controls(str(test["id"]), student_id, attempt_text, test["title"], duration_minutes)
 
 
 @st.fragment
 def _start_controls(test_id: str, student_id: int | str, attempt_text: str, title: str, duration: int) -> None:
-    acknowledge = st.checkbox(
-        "I have read and understand the live-test instructions.",
-        key=f"live_test_ack_{test_id}_{student_id}",
-    )
-    if st.button(
-        attempt_text,
-        type="primary",
-        key=f"begin_live_test_{test_id}_{student_id}",
-        disabled=not acknowledge,
-    ):
+    with st.container(key=f"nx_live_start_{test_id}", horizontal=True, vertical_alignment="center"):
+        acknowledge = st.checkbox(
+            "I have read and understand the test instructions.",
+            key=f"live_test_ack_{test_id}_{student_id}", width="content",
+        )
+        start = st.button(
+            attempt_text, type="primary", key=f"begin_live_test_{test_id}_{student_id}",
+            disabled=not acknowledge,
+        )
+    if start:
         # No attempt, timer or question download until server-side face matching succeeds.
         st.session_state["examspace_entry"] = {
             "student_id": str(student_id), "test_id": test_id, "title": title,
@@ -1032,11 +1060,6 @@ def _start_controls(test_id: str, student_id: int | str, attempt_text: str, titl
 
 @st.fragment(run_every="15s")
 def _render_student_schedule(student_id: int | str) -> None:
-    st.subheader("Scheduled sessions")
-    st.caption(
-        "Find tests for your enrolled courses here. Check the start time and deadline "
-        "before you begin. Your teacher publishes your final marks and feedback."
-    )
     try:
         with st.spinner("Loading your exam schedule…"):
             scheduled_groups = get_student_live_test_groups(student_id)
@@ -1047,16 +1070,30 @@ def _render_student_schedule(student_id: int | str) -> None:
         st.info("No live tests have been scheduled for your enrolled courses yet.")
         return
 
-    for group_label, tests in scheduled_groups:
-        has_active_attempt = any(
-            (test.get("attempt") or {}).get("status") == "in_progress"
-            for test in tests
-        )
-        with st.expander(
-            group_label,
-            expanded=len(scheduled_groups) == 1 or has_active_attempt,
-        ):
-            _render_student_live_test_cards(tests, student_id)
+    # Show actionable tests first, even when they belong to different course notes.
+    active, upcoming, past = [], [], []
+    for course, tests in scheduled_groups:
+        for test in tests:
+            phase = _test_phase(test)
+            if phase in ("open", "in_progress"):
+                active.append((course, test))
+            elif phase == "upcoming":
+                upcoming.append((course, test))
+            else:
+                past.append((course, test))
+
+    def render_sessions(sessions, *, newest_first=False):
+        def start_time(item):
+            return datetime.fromisoformat(item[1]["scheduled_start"].replace("Z", "+00:00"))
+
+        for course, test in sorted(sessions, key=start_time, reverse=newest_first):
+            _render_student_live_test_card(test, student_id, course)
+
+    render_sessions(active)
+    render_sessions(upcoming)
+    if past:
+        with st.expander(f"Previous tests and results ({len(past)})", expanded=not (active or upcoming)):
+            render_sessions(past, newest_first=True)
 
 
 def render_student_live_tests() -> None:
@@ -1068,14 +1105,14 @@ def render_student_live_tests() -> None:
 
 
 def render_live_test_tab(note: dict, note_text: str = "") -> None:
-    st.markdown("### Live Tests")
-    st.caption(
-        "Live tests are separate from regular assessments. Submitted multiple-choice "
-        "tests are marked automatically, and the score is shared with your teacher."
-    )
     if st.session_state.get("teacher_data"):
         _teacher_live_test_tab(note, note_text)
     elif st.session_state.get("student_data"):
+        st.markdown("### Live Tests")
+        st.caption(
+            "Live tests are separate from regular assessments. Submitted multiple-choice "
+            "tests are marked automatically, and the score is shared with your teacher."
+        )
         _student_live_test_tab(note)
     else:
         st.info("Log in as a teacher or student to access course live tests.")

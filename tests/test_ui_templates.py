@@ -13,6 +13,25 @@ from src.ui import UI_DIR, render_html
 
 
 class UITemplateTests(TestCase):
+    def test_live_test_setup_explains_upload_and_manual_questions(self):
+        live_test_source = (
+            UI_DIR.parent
+            / "components"
+            / "live_test.py"
+        ).read_text(encoding="utf-8")
+        teacher_source = (
+            UI_DIR.parent
+            / "screens"
+            / "teacher_screen.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("Upload your syllabus or class notes to generate exam questions.", live_test_source)
+        self.assertIn("Write manually", live_test_source)
+        self.assertIn("disabled=not title or not topics or not source_text", live_test_source)
+        self.assertIn("live_test_original_note_{note['id']}", teacher_source)
+        self.assertIn("live_test_source_upload_{note_id}", live_test_source)
+        self.assertNotIn("live_test_source_text_{note['id']}", teacher_source)
+
     def test_student_name_and_shared_card_escape_text_once(self):
         name = 'R&D <student> "B"'
         welcome = render_html(
@@ -52,6 +71,20 @@ class UITemplateTests(TestCase):
         self.assertTrue((component / "monitor.js").is_file())
         self.assertIn('id="grid"', html)
         self.assertIn('id="preview"', html)
+        self.assertIn('id="answered"', html)
+        self.assertIn('aria-controls="grid"', html)
+
+    def test_session_details_escape_titles_and_show_minutes(self):
+        html = render_html(
+            "live_test/session.html", title="<b>Networks</b>", course="CS & IT",
+            phase="open", label="Open now", topics=["<script>example</script>"],
+            start="12 Dec 2026 · 10:00 AM", duration=45, deadline="12 Dec 2026 · 11:00 AM",
+        )
+        self.assertIn("CS &amp; IT", html)
+        self.assertIn("&lt;b&gt;Networks&lt;/b&gt;", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("45 min", html)
+        self.assertIn("Deadline · IST", html)
 
     def test_exam_entry_and_shared_test_link(self):
         self.assertEqual(HTML_PATH, UI_DIR / "exam-platform" / "index.html")

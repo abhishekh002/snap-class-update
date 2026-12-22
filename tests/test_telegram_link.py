@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -152,6 +153,36 @@ telegram_alerts_dialog()
         self.assertFalse(alerts.linked_chat("42", TOKEN))
         self.assertFalse(alerts.linked_chat("42", TOKEN, role="student"))
         self.assertFalse(app.exception)
+        self.send.assert_not_called()
+
+    def test_dashboard_alerts_button_precedes_navigation_for_both_roles(self):
+        with patch.dict(sys.modules, {
+            "src.database.config": Mock(),
+            "src.pipelines.face_pipeline": Mock(),
+            "src.pipelines.voice_pipeline": Mock(),
+        }):
+            for role in ("student", "teacher"):
+                with self.subTest(role=role):
+                    app = AppTest.from_string("""
+import streamlit as st
+from unittest.mock import patch
+from src.screens import student_screen, teacher_screen
+if st.session_state.login_type == "student":
+    with patch.object(student_screen, "_student_dashboard_sections"):
+        student_screen.student_dashboard()
+else:
+    with patch.object(teacher_screen, "teacher_tab_take_attendance"):
+        teacher_screen.teacher_dashboard()
+""", default_timeout=20)
+                    app.session_state["login_type"] = role
+                    app.session_state[f"{role}_data"] = {f"{role}_id": 42}
+                    app.run()
+                    self.assertFalse(app.exception)
+                    self.assertEqual(app.button[0].label, "Telegram Alerts")
+                    app.button[0].click().run()
+                    self.assertFalse(app.exception)
+                    self.assertIn("Connect Telegram", [button.label for button in app.button])
+        self.get.assert_not_called()
         self.send.assert_not_called()
 
     def test_transport_failure_does_not_display_credentials(self):

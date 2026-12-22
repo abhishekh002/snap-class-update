@@ -22,6 +22,12 @@ def clear_telegram_link():
     st.session_state.pop("telegram_pending", None)
 
 
+def dashboard_telegram_button():
+    """Keep alert settings available above the section menu on both dashboards."""
+    if st.button("Telegram Alerts", key="nx_telegram_alerts", icon=":material/send:", width="stretch"):
+        telegram_alerts_dialog()
+
+
 def _pending_for(role, account):
     pending = st.session_state.get("telegram_pending") or {}
     if not account or pending.get("role") != role or pending.get("account") != account:

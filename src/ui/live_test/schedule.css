@@ -1,0 +1,43 @@
+.stApp [class*="st-key-nx_live_card_"] {
+  background:var(--nx-card);border:1px solid var(--nx-line);border-radius:16px;
+  padding:clamp(16px,2vw,24px);gap:16px;min-width:0;
+}
+.nx-session,.nx-test-rules {overflow-wrap:anywhere}
+.nx-session-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nx-session-heading>div {flex:1;min-width:min(100%,160px)}
+.nx-course-label {display:block;color:#c5b6ff;font-size:13px;font-weight:600;margin-bottom:5px}
+.nx-test-status {font-size:12px;font-weight:600;padding:5px 10px;border-radius:20px;background:#ffffff0d;color:#d2d6ec}
+.nx-test-status[data-phase="open"],.nx-test-status[data-phase="in_progress"],.nx-test-status[data-phase="released"] {background:#48ddb51a;color:#86eace}
+.nx-test-status[data-phase="upcoming"] {background:#9b7bff24;color:#d1c3ff}
+.nx-test-status[data-phase="cancelled"],.nx-test-status[data-phase="expired"] {background:#ff7a661a;color:#ffae9e}
+.stApp .nx-test-topics {color:var(--nx-muted);font-size:14px;margin:6px 0 0}
+.stApp .nx-session .nx-test-times {display:grid;grid-template-columns:1fr minmax(92px,.55fr) 1fr;background:var(--nx-inset);border-radius:12px;margin:16px 0 0;padding:14px 0}
+.nx-test-times>div {padding-inline:clamp(12px,1.5vw,20px)}
+.nx-test-times>div+div {border-left:1px solid var(--nx-line)}
+.nx-test-times dt {color:var(--nx-muted);font-size:12px}
+.nx-test-times dd {margin:4px 0 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.stApp .nx-test-rules h4 {font-size:15px}
+.stApp .nx-test-rules ul {margin:8px 0 0;padding-left:19px}
+.stApp .nx-test-rules li {font-size:14px;color:#c9cce2;line-height:1.5;margin-top:5px}
+.nx-test-rules li::marker {color:var(--nx-coral)}
+.stApp [class*="st-key-nx_live_start_"] {border-top:1px solid var(--nx-line);padding-top:14px;gap:12px;justify-content:space-between}
+.stApp [class*="st-key-nx_live_start_"] [data-testid="stCheckbox"] p {font-size:14px;color:var(--nx-ink);font-weight:500}
+.stApp .st-key-nx_test_toolbar {justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--nx-line)}
+.stApp .st-key-nx_test_toolbar .nx-section {padding:0;border:none}
+.stApp .st-key-nx_test_toolbar>[data-testid="stElementContainer"]:first-child {flex:1;min-width:min(100%,320px)}
+.stApp .st-key-teacher_exam_schedule h4 {font-size:18px;line-height:1.4;margin:4px 0 10px}
+.stApp :is(.st-key-teacher_exam_schedule,.st-key-student_exam_schedule) [data-testid="stExpander"] summary {
+  background:var(--nx-inset);color:var(--nx-ink);border-color:var(--nx-line)
+}
+.stApp :is(.st-key-teacher_exam_schedule,.st-key-student_exam_schedule) [data-testid="stExpander"] summary:is(:hover,:focus-visible) {
+  background:#25294a;color:white
+}
+@media(max-width:690px) {
+  .stApp .nx-session .nx-test-times {grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+  .nx-test-times>div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0}
+  .nx-test-times>div+div {border:0}
+  .nx-test-times dt {flex:none}
+  .nx-test-times dd {margin:0;font-size:13px;text-align:right}
+  .nx-session-heading {gap:8px}
+  .stApp [class*="st-key-nx_live_start_"] :is([data-testid="stElementContainer"],.stButton,button) {width:100%}
+}

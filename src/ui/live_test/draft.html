@@ -1,0 +1,7 @@
+<div class="nx-test-draft">
+  <div>
+    <h3>{{ title or "Untitled test" }}</h3>
+    <p>{{ topics | join(" · ") }}</p>
+  </div>
+  <strong>{{ question_count }} question{{ "" if question_count == 1 else "s" }} · {{ "%g"|format(marks) }} mark{{ "" if marks == 1 else "s" }}</strong>
+</div>

@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ExamSpace Live · Nexusclass AI</title>
   <link rel="stylesheet" href="exam.css">
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap">
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="paper" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="tiles" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
     <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V5.5L12 2Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
     <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M10 2h4m-2 4V2m6 5 2-2m-8 5v4"/></symbol>
     <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></symbol>
@@ -16,18 +19,18 @@
   </svg>
   <section id="entry" class="entrance">
     <header class="bar"><div class="wrap">
-      <div class="heading"><span class="code">ExamSpace</span><b>Face verification</b></div>
-      <button id="back" class="light">← Student Space</button>
+      <div class="heading"><svg class="brand"><use href="#paper"/></svg><b>ExamSpace</b></div>
+      <button id="back" class="light"><svg class="reverse"><use href="#arrow"/></svg>Student Space</button>
     </div></header>
     <main class="prepare">
       <div class="pre-copy">
-        <span class="eyebrow">Monitored exam</span>
+        <span class="eyebrow">Exam setup</span>
         <h1 id="entry-title">Live test</h1>
         <div class="meta"><span id="duration"></span><span>Full screen</span><span>Single attempt</span></div>
         <ol>
-          <li><strong>Share your entire screen</strong><p>Choose Entire screen, then allow your camera and microphone.</p></li>
-          <li><strong>Verify your face</strong><p>Look at the camera in good light. A live frame will be compared with your registered face when you enter full screen.</p></li>
-          <li><strong>Begin your exam</strong><p id="timing">Your timer starts after the checks pass. The teacher’s closing time still applies.</p></li>
+          <li><strong>Share your screen</strong><p>Use Chrome or Edge on a computer. Choose Entire screen and allow camera and microphone access.</p></li>
+          <li><strong>Verify your face</strong><p>Face the camera in good light. When you enter full screen, a live image is matched to your registered photo.</p></li>
+          <li><strong>Begin the test</strong><p id="timing">The timer starts after verification. Your teacher’s deadline still applies.</p></li>
         </ol>
         <p class="rules">Stay in full screen and keep sharing. Leaving the exam or switching tabs cancels your attempt.</p>
       </div>
@@ -44,36 +47,45 @@
 
   <section id="exam" hidden>
     <header class="bar"><div class="wrap">
-      <div class="heading"><span class="code" id="course"></span><b id="exam-title"></b></div>
-      <div class="actions">
-        <span id="strikes" class="pill green"><svg><use href="#shield"/></svg><span id="strike-text">0 / 3 Strikes</span></span>
-        <span class="pill clock" role="timer"><svg><use href="#timer"/></svg><span id="time">--:--</span></span>
-        <button id="submit" class="light">Submit Exam</button>
+      <div class="heading"><svg class="brand"><use href="#paper"/></svg>
+        <div><span id="course"></span><b id="exam-title"></b></div>
       </div>
-    </div></header>
+      <div class="actions">
+        <span id="strikes" class="pill green"><svg><use href="#shield"/></svg><span id="strike-text">0/3 warnings</span></span>
+        <span class="clock" role="timer" aria-label="Time remaining"><svg><use href="#timer"/></svg><span id="time">--:--</span></span>
+        <button id="submit">Submit exam</button>
+      </div>
+    </div>
+      <p id="warning" role="alert" hidden></p>
+      <div id="save-failed" role="alert" hidden><span id="problem"></span><button id="retry-save">Retry save</button></div>
+    </header>
     <main class="wrap workspace">
       <section class="card stage" aria-label="Current question">
-        <div class="stage-top"><span class="eyebrow" id="counter"></span>
-          <button id="flag" aria-pressed="false"><svg><use href="#flag-icon"/></svg><span>Flag for Review</span></button>
+        <div class="stage-top">
+          <span class="eyebrow" id="counter"></span>
+          <button id="jump" aria-controls="grid"><svg><use href="#tiles"/></svg>Questions</button>
+          <button id="flag" aria-pressed="false" aria-label="Flag for review" title="Flag for review"><svg><use href="#flag-icon"/></svg><span>Flag for review</span></button>
         </div>
         <div id="content">
+          <p id="details"></p>
           <h1 id="question" tabindex="-1"></h1>
           <div id="answers" aria-labelledby="question"></div>
           <p id="words" hidden></p>
         </div>
-        <footer><button id="previous">← Previous</button>
+        <footer><button id="previous"><svg class="reverse"><use href="#arrow"/></svg>Previous</button>
           <span id="save" role="status" aria-live="polite"></span>
-          <button id="next" class="primary">Save &amp; Next →</button>
+          <button id="next" class="primary"><span id="next-label">Save &amp; next</span><svg><use href="#arrow"/></svg></button>
         </footer>
       </section>
       <aside>
         <section class="card profile">
           <div id="thumbnail"></div>
-          <div><span class="pill green">Proctor Active</span><strong id="student"></strong>
-            <span class="small">Face verified · Full screen</span></div>
+          <div><strong id="student"></strong><span class="small">Face verified</span>
+            <span class="active">Monitoring active</span></div>
         </section>
         <nav class="card navigator" aria-label="Questions">
-          <div class="nav-title"><h2>Question Navigator</h2><span id="position"></span></div>
+          <div class="nav-title"><h2>Questions</h2><span id="position"></span></div>
+          <progress id="answered" aria-label="Questions answered"></progress>
           <div id="grid"></div>
           <div class="legend">
             <span><i class="done"></i>Answered</span><span><i class="current"></i>Current</span><span><i class="flagged"></i>Flagged</span>
@@ -81,12 +93,15 @@
         </nav>
       </aside>
     </main>
-    <p id="warning" role="alert" hidden></p>
-    <div id="save-failed" role="alert" hidden><span id="problem"></span><button id="retry-save">Retry save</button></div>
     <dialog id="confirm" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">Submit exam?</h2><p id="summary"></p>
-      <p>Once submitted, your answers are locked.</p>
-      <div class="actions"><button id="review">Keep working</button><button id="finish" class="primary">Submit Exam</button></div>
+      <h2 id="confirm-title">Submit exam?</h2>
+      <div id="summary">
+        <span><strong id="total-done"></strong>Answered</span>
+        <span><strong id="total-blank"></strong>Blank</span>
+        <span><strong id="total-flagged"></strong>Flagged</span>
+      </div>
+      <p>You can’t change your answers after you submit.</p>
+      <div class="actions"><button id="review">Keep working</button><button id="finish" class="primary">Submit exam</button></div>
     </dialog>
   </section>
 

@@ -1,0 +1,17 @@
+<div class="nx-session">
+  {% if title %}
+  <div class="nx-session-heading">
+    <div>
+      {% if course %}<span class="nx-course-label">{{ course }}</span>{% endif %}
+      <h3>{{ title }}</h3>
+    </div>
+    <span class="nx-test-status" data-phase="{{ phase }}">{{ label }}</span>
+  </div>
+  {% endif %}
+  {% if topics %}<p class="nx-test-topics">{{ topics | join(" · ") }}</p>{% endif %}
+  <dl class="nx-test-times">
+    <div><dt>Starts · IST</dt><dd>{{ start }}</dd></div>
+    <div><dt>Duration</dt><dd>{{ duration }} min</dd></div>
+    <div><dt>Deadline · IST</dt><dd>{{ deadline }}</dd></div>
+  </dl>
+</div>

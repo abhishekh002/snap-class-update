@@ -14,7 +14,7 @@ from src.components.live_test import (
 )
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
-from src.components.dialog_telegram import clear_telegram_link, telegram_alerts_dialog
+from src.components.dialog_telegram import clear_telegram_link, dashboard_telegram_button
 
 from datetime import datetime, timezone
 
@@ -182,6 +182,7 @@ def teacher_dashboard():
     with st.container(key="nx_dashboard"):
         with st.container(key="nx_rail"):
             show_html("teacher/welcome.html", teacher_name=teacher_name)
+            dashboard_telegram_button()
             with st.container(key="nx_navigation"):
                 for tab, title in section_titles.items():
                     st.button(
@@ -189,8 +190,6 @@ def teacher_dashboard():
                         type="primary" if current_tab == tab else "tertiary",
                         on_click=st.session_state.update, kwargs={"current_teacher_tab": tab},
                     )
-                if st.button("Telegram Alerts", key="teacher_telegram", type="tertiary", width="stretch"):
-                    telegram_alerts_dialog()
             with st.container(key="nx_rail_actions"):
                 if st.button("AI Studio", key="teacher_ai_header_btn", type="primary", width="stretch"):
                     open_ai_learning_dialog(audience="teacher")
@@ -224,23 +223,16 @@ def _teacher_note_assessment_dialog(note: dict):
     render_assessment_tab(note)
 
 
-@st.dialog("Course Live Test", width="large")
+@st.dialog("Create a test from course notes", width="large")
 def _teacher_note_live_test_dialog(note: dict):
-    st.markdown("#### Set up a live test for this course note")
-    st.markdown(
-        "1. Enter a title and topics. You can create questions yourself or generate a draft from the course note.\n"
-        "2. Choose the start date, India time, duration, and question count.\n"
-        "3. Add MCQ and Theory questions, edit and reorder them, set their marks, then publish.\n\n"
-        "Published tests appear in the student dashboard under **Live Tests**, "
-        "between **Assessments** and **Learning Hub**."
-    )
-    source_key = f"live_test_source_text_{note['id']}"
+    # Keep the original note available when a replacement upload is removed.
+    source_key = f"live_test_original_note_{note['id']}"
     if source_key not in st.session_state:
         note_text = note.get("description") or ""
         try:
             download = get_note_download(note)
         except (APIError, PermissionError, RuntimeError, StorageApiError, OSError) as error:
-            st.warning(f"Could not read the attached course file; generation will use the note summary and topics. {error}")
+            st.warning(f"Could not read the course file. Check the note summary or upload a new file. {error}")
         else:
             if download:
                 file_bytes, file_name = download
@@ -257,7 +249,7 @@ def _teacher_note_live_test_dialog(note: dict):
     render_live_test_tab(note, note_text)
 
 
-@st.dialog("Create standalone test from external material", width="large")
+@st.dialog("Create standalone test", width="large")
 def _teacher_external_live_test_dialog(teacher_id):
     subjects = get_teacher_subject(teacher_id)
     if not subjects:
@@ -268,15 +260,11 @@ def _teacher_external_live_test_dialog(teacher_id):
         for subject in subjects
     }
     selected_subject = st.selectbox(
-        "Course for this test",
+        "Course",
         list(subject_options),
         key="standalone_live_test_subject",
     )
     subject = subject_options[selected_subject]
-    st.info(
-        "The uploaded source stays private to teachers. Students receive only the published test questions. "
-        "This test appears in Live Tests, not under a course chapter or note."
-    )
     external_note = {
         "id": f"external_{subject['subject_id']}",
         "subject_id": subject["subject_id"],
@@ -386,19 +374,15 @@ def teacher_tab_live_tests():
     teacher_id = st.session_state.teacher_data.get(
         "teacher_id", st.session_state.teacher_data.get("id")
     )
-    _teacher_section_header(
-        "Live Tests",
-        "Create tests from course notes or private external uploads, then grade and publish results.",
-        "Teacher tools",
-    )
-    st.caption("Students see only the published test. Review suggested marks before publishing written results.")
-    if st.button(
-        "Create standalone test",
-        type="primary",
-        icon=":material/add:",
-        key="teacher_standalone_upload_test",
-    ):
-        _teacher_external_live_test_dialog(teacher_id)
+    with st.container(key="nx_test_toolbar", horizontal=True, vertical_alignment="center"):
+        _teacher_section_header(
+            "Live Tests", "Upload a syllabus or class notes to generate a test, or write your own questions.", "Teacher tools",
+        )
+        if st.button(
+            "Create standalone test", type="primary", icon=":material/add:",
+            key="teacher_standalone_upload_test",
+        ):
+            _teacher_external_live_test_dialog(teacher_id)
     try:
         with st.spinner("Loading courses and exam schedules…"):
             subjects = get_teacher_subject(teacher_id)
@@ -414,13 +398,13 @@ def teacher_tab_live_tests():
             standalone.setdefault(str(test["subject_id"]), []).append(test)
         else:
             by_note.setdefault(str(test["note_id"]), []).append(test)
-    if not notes:
-        st.info("No course notes yet. Use Create standalone test above to create a standalone test from a private upload.")
+    if not notes and not schedule:
+        st.info("Choose Create standalone test to get started.")
 
     for subject in subjects:
         tests = standalone.get(str(subject["subject_id"]), [])
         if tests:
-            st.markdown(f"#### {escape(str(subject['name']))} · External source tests")
+            st.markdown(f"#### {escape(str(subject['name']))} · Standalone tests")
             for test in tests:
                 render_teacher_test_panel(test, key_prefix="teacher_standalone_test")
 

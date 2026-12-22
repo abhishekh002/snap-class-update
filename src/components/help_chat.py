@@ -35,7 +35,7 @@ Use these app details only when relevant.
 - Teachers share Course Notes. Students find them in Learning Hub. AI Studio offers
   Understand, Notes, Plan and Practice and accepts files under Study Material.
 - To join Telegram alerts, sign in to Student Space or Teacher Space. Select Telegram Alerts
-  at the top of this chat or in the dashboard, choose Connect Telegram, then Open Telegram
+  below your name on the dashboard or at the top of this chat. Choose Connect Telegram, then Open Telegram
   and tap Start. Keep the dialog open until it says Telegram connected. The personal link
   expires after five minutes. Students get alerts for new live tests in enrolled subjects.
   Teachers get alerts for tests they publish. Select Disconnect Telegram in the same
@@ -71,7 +71,8 @@ def _guide(question: str, role: str | None) -> dict:
         )
         if words & {"stop", "disconnect", "unlink", "disable", "unsubscribe"}:
             return {"answer": f"In {space}, open Telegram Alerts and select Disconnect Telegram."}
-        return {"answer": f"Sign in to {space}. Select Telegram Alerts at the top of this chat, "
+        return {"answer": f"Sign in to {space}. Select Telegram Alerts below your name on the dashboard "
+                "or at the top of this chat, "
                 "then Connect Telegram and Open Telegram. Tap Start within five minutes and keep "
                 "the dialog open until it says Telegram connected."}
     if words & {"tutorial", "tutorials", "video", "videos", "walkthrough", "guide", "guides"}:
@@ -88,6 +89,8 @@ def _guide(question: str, role: str | None) -> dict:
             role == "teacher" and not words & {"join", "take", "start", "student"}
         ):
             return {"answer": "In Teacher Space, open Live Tests and choose Create standalone test. "
+                    "Upload your syllabus or class notes, enter a title and topics, then select Generate questions. "
+                    "Review the questions and set the schedule before publishing. "
                     "You can also select Live Test beside a file in Course Notes."}
         return {"answer": "Choose Take Exam on the home page or open Live Tests in Student Space. "
                 "When the test opens, read the instructions, check the box and select Start live test."}

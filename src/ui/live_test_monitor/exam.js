@@ -24,7 +24,7 @@ const monitor = createMonitor({
     else finish("cancelled", reason);
   },
   warn: (count, reason) => {
-    write("strike-text", count + " / 3 Strikes");
+    write("strike-text", count + "/3 warnings");
     byId("strikes").classList.replace("green", "warn");
     write("warning", "Warning " + count + " of 3 · " + reason);
     show("warning", true);
@@ -46,12 +46,14 @@ function answered(answer) {
 }
 
 function updateNavigator() {
-  const number = current + 1;
-  write("position", number + " / " + answers.length);
+  const count = answers.filter(answered).length;
+  write("position", count + " of " + answers.length + " answered");
+  byId("answered").max = answers.length;
+  byId("answered").value = count;
   const flag = byId("flag");
   const marked = answers[current].marked_for_review;
   flag.setAttribute("aria-pressed", String(marked));
-  flag.querySelector("span").textContent = marked ? "Flagged for Review" : "Flag for Review";
+  flag.querySelector("span").textContent = marked ? "Flagged" : "Flag for review";
   Array.from(byId("grid").children).forEach((item, i) => {
     const hasAnswer = answered(answers[i]), flagged = answers[i].marked_for_review;
     item.className = [hasAnswer ? "done" : "", flagged ? "flagged" : "", i === current ? "current" : ""].join(" ");
@@ -82,13 +84,14 @@ function renderQuestion() {
   const question = session.questions[current];
   const response = answers[current];
   const points = question.max_marks;
-  const num = value => String(value).padStart(2, "0");
-  write("counter", "Question " + num(current + 1) + " of " + num(answers.length) +
-    " · " + points + (points === 1 ? " point" : " points"));
+  const theory = question.type === "theory";
+  write("counter", "Question " + (current + 1) + " of " + answers.length);
+  const details = [theory ? "Written response" : "Choose one answer", points + (points === 1 ? " point" : " points")];
+  if (!theory && question.negative_marks > 0) details.push("−" + question.negative_marks + " for an incorrect answer");
+  write("details", details.join("  ·  "));
   write("question", question.question);
   const box = byId("answers");
   box.replaceChildren();
-  const theory = question.type === "theory";
   show("words", theory);
   if (theory) {
     box.setAttribute("role", "group");
@@ -130,8 +133,13 @@ function renderQuestion() {
     });
   }
   byId("previous").disabled = current === 0;
-  write("next", current === answers.length - 1 ? "Review & submit" : "Save & Next →");
+  write("next-label", current === answers.length - 1 ? "Review & submit" : "Save & next");
   updateNavigator();
+  const grid = byId("grid");
+  const item = grid.children[current];
+  if (item.offsetTop < grid.scrollTop || item.offsetTop + item.offsetHeight > grid.scrollTop + grid.clientHeight) {
+    grid.scrollTop = item.offsetTop - (grid.clientHeight - item.offsetHeight) / 2;
+  }
   byId("question").focus({preventScroll:true});
 }
 
@@ -147,8 +155,9 @@ function confirmSubmission() {
   flush();
   const remaining = answers.filter(a => !answered(a)).length;
   const flagged = answers.filter(a => a.marked_for_review).length;
-  write("summary", (answers.length - remaining) + " of " + answers.length +
-    " answered · " + remaining + " blank · " + flagged + " flagged");
+  write("total-done", answers.length - remaining);
+  write("total-blank", remaining);
+  write("total-flagged", flagged);
   byId("confirm").showModal();
 }
 
@@ -169,6 +178,7 @@ function openExam(reply) {
   write("student", setup.student_name);
   write("course", reply.course_code);
   write("exam-title", reply.title);
+  byId("exam-title").title = reply.title;
   const preview = byId("preview");
   byId("thumbnail").append(preview);
   preview.play().catch(() => finish("cancelled", "Camera playback stopped"));
@@ -279,6 +289,11 @@ function render(args) {
 }
 
 byId("previous").onclick = () => navigate(current - 1);
+byId("jump").onclick = () => {
+  const item = byId("grid").children[current];
+  item.focus({preventScroll:true});
+  item.scrollIntoView({block:"center"});
+};
 byId("next").onclick = () => current + 1 === answers.length ? confirmSubmission() : navigate(current + 1);
 byId("flag").onclick = () => { answers[current].marked_for_review = !answers[current].marked_for_review; changed(); };
 byId("submit").onclick = confirmSubmission;

@@ -3,11 +3,16 @@
 .st-key-nx_dashboard>[data-testid="stLayoutWrapper"] {min-width:0;width:100%}
 .st-key-nx_dashboard>[data-testid="stLayoutWrapper"]:has(>.st-key-nx_rail) {position:sticky;top:18px;align-self:start}
 .stApp .st-key-nx_rail,.stApp .nx-surface,.stApp .st-key-nx_content [data-testid="stVerticalBlockBorderWrapper"] {padding:24px 16px;background:var(--nx-card);border:1px solid var(--nx-line);border-radius:16px}
-.stApp .st-key-nx_rail {gap:24px}
+.stApp .st-key-nx_rail {gap:16px}
 .stApp .nx-profile {display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--nx-line);padding-bottom:16px;overflow-wrap:anywhere}
 .nx-profile .nx-symbol {height:36px;width:36px;background:var(--nx-inset);border:1px solid var(--nx-line);color:var(--nx-ink)}
 .stApp .nx-profile strong {display:block;font:700 16px/1.3 var(--nx-title)}
 .stApp .nx-profile small {display:block;margin-top:3px;font-size:13px;color:var(--nx-muted)}
+.stApp .st-key-nx_rail .st-key-nx_telegram_alerts button {
+  background:#15375a;border:1px solid #357cb0;color:#d5efff;border-radius:12px;min-height:44px;padding:9px 12px
+}
+.stApp .st-key-nx_rail .st-key-nx_telegram_alerts button:hover {background:#1b4d78;border-color:#74c8ff;color:white}
+.stApp .st-key-nx_telegram_alerts [data-testid="stIconMaterial"] {color:#76cfff;transform:rotate(-30deg)}
 .stApp .st-key-nx_navigation {gap:8px}
 .stApp .st-key-nx_navigation .stButton button {border-radius:12px;padding:10px 14px;justify-content:flex-start;text-align:left;min-height:40px}
 .stApp .st-key-nx_navigation .stButton button[kind="tertiary"] {color:var(--nx-muted)}
@@ -42,7 +47,7 @@
 .stApp :is(.st-key-nx_subjects,.st-key-nx_teacher_subjects) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 :is(.st-key-nx_subjects,.st-key-nx_teacher_subjects)>[data-testid="stLayoutWrapper"] {min-width:0;width:100%;height:100%}
 .stApp :is([class*="st-key-nx_course_"],[class*="st-key-nx_teacher_course_"]) {height:100%;justify-content:space-between}
-.stApp :is([class*="st-key-nx_course_"],[class*="st-key-nx_teacher_course_"],[class*="st-key-nx_settings_"],[class*="st-key-student_assessment_"],[class*="st-key-student_note_"],[class*="st-key-nx_teacher_note_"],[class*="st-key-nx_teacher_test_"],.st-key-student_exam_schedule,.st-key-nx_session_picker,.st-key-nx_attendance_inputs,.st-key-nx_gallery) {
+.stApp :is([class*="st-key-nx_course_"],[class*="st-key-nx_teacher_course_"],[class*="st-key-nx_settings_"],[class*="st-key-student_assessment_"],[class*="st-key-student_note_"],[class*="st-key-nx_teacher_note_"],[class*="st-key-nx_teacher_test_"],.st-key-nx_session_picker,.st-key-nx_attendance_inputs,.st-key-nx_gallery) {
   background:var(--nx-card);padding:clamp(16px,1.9vw,24px);border:1px solid var(--nx-line);border-radius:16px;gap:16px
 }
 .stApp .nx-class-heading>span {max-width:47%;overflow-wrap:anywhere;text-align:right}
