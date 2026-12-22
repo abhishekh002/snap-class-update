@@ -50,7 +50,14 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
 #help-panel:not([hidden]) {display:flex;flex-direction:column}
 .heading,form {display:flex;align-items:center;gap:10px;flex:none}
 .heading {justify-content:space-between;padding:11px 17px;font-size:16px}
-.heading strong {font-weight:600}
+.heading strong {font-weight:600;margin-right:auto}
+.telegram {
+    display:flex;align-items:center;gap:5px;
+    padding:8px 10px;border-radius:10px;
+    color:#075985;background:#e6f5ff;font-size:13px;
+}
+.telegram svg {width:16px;height:16px}
+.telegram:hover {background:#d1edff}
 .close {width:36px;height:36px;background:transparent;color:#51515d;border-radius:50%}
 .close:hover {background:#f2f2f5}
 .messages {
@@ -74,6 +81,7 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
 .question {margin-left:auto;background:#0a0a0c;color:#fff}
 .history>* {margin-top:12px}
 .answer small {display:block;margin-bottom:6px;font-size:12px;color:#63636d}
+.retry {margin-top:10px;padding:7px 12px;border-radius:10px;font-size:14px}
 .answer a {
     display:block;margin-top:8px;color:#31316d;font-weight:600;
     background:none;text-decoration:underline;text-underline-offset:3px;
@@ -97,6 +105,11 @@ form button {height:40px;border-radius:13px;padding:0 17px;font-size:16px}
     .messages {padding:12px}
     form {padding:10px;gap:8px}
     input {font-size:16px}
+}
+@media (max-width:390px) {
+    .heading {gap:5px;font-size:15px}
+    .telegram {padding:8px}
+    .alerts-label {display:none}
 }
 @media (max-height:340px) {
     .corner:has(#help-panel:not([hidden])) .launcher {visibility:hidden}

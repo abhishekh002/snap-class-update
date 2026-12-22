@@ -63,7 +63,8 @@ def telegram_alerts_dialog():
     role, account = _account()
     pending = _pending_for(role, account)
     if not account:
-        st.info("Sign in to Student Space or Teacher Space to connect Telegram for live-test alerts.")
+        st.info("Sign in to Student Space or Teacher Space to get live-test alerts. "
+                "Then open Telegram Alerts here or on your dashboard and select Connect Telegram.")
         return
 
     if role == "student":

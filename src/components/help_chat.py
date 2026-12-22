@@ -21,6 +21,11 @@ and offer help preparing instead. Never provide instructions for evading exam co
 Distinguish questions about rules from requests to start a test.
 
 Use these app details only when relevant.
+- Snap-Class, Snap Class, SnapClass and Nexusclass all refer to this classroom app.
+  For a general question about the app, explain what it does and where to start.
+  On the home page, Open Student Space leads to attendance, notes and published marks.
+  Open Teacher Space leads to class management, attendance and grading.
+  Open AI Studio is for study help. Only give test instructions when asked about tests.
 - Attendance capture in Teacher Space uses Take Attendance, a subject, Add Photos,
   Run Face Analysis, review, then Confirm & Save. Attendance Records shows past sessions.
   Students check attendance in Enrolled Subjects.
@@ -29,11 +34,12 @@ Use these app details only when relevant.
   standalone test in Live Tests or create a Live Test from Course Notes.
 - Teachers share Course Notes. Students find them in Learning Hub. AI Studio offers
   Understand, Notes, Plan and Practice and accepts files under Study Material.
-- In Student Space or Teacher Space, open Telegram Alerts, select Connect Telegram, then
-  Open Telegram and tap Start. Keep the dialog open until connected. The personal link
+- To join Telegram alerts, sign in to Student Space or Teacher Space. Select Telegram Alerts
+  at the top of this chat or in the dashboard, choose Connect Telegram, then Open Telegram
+  and tap Start. Keep the dialog open until it says Telegram connected. The personal link
   expires after five minutes. Students get alerts for new live tests in enrolled subjects.
   Teachers get alerts for tests they publish. Select Disconnect Telegram in the same
-  dialog to stop them. Never ask for a token or chat ID.
+  dialog to stop them. Never give a public join link or ask for a token or chat ID.
 - For a video guide, include the exact marker [WALKTHROUGH] after your answer. The app
   will insert the tutorial link. Do not invent links, actions, or features."""
 _CHAT = st.components.v2.component(
@@ -65,9 +71,9 @@ def _guide(question: str, role: str | None) -> dict:
         )
         if words & {"stop", "disconnect", "unlink", "disable", "unsubscribe"}:
             return {"answer": f"In {space}, open Telegram Alerts and select Disconnect Telegram."}
-        return {"answer": f"In {space}, open Telegram Alerts, choose Connect Telegram, then Open Telegram. "
-                "Tap Start in Telegram and return to the dialog. Students get notices for new live tests "
-                "in their enrolled subjects. Teachers get notices for tests they publish."}
+        return {"answer": f"Sign in to {space}. Select Telegram Alerts at the top of this chat, "
+                "then Connect Telegram and Open Telegram. Tap Start within five minutes and keep "
+                "the dialog open until it says Telegram connected."}
     if words & {"tutorial", "tutorials", "video", "videos", "walkthrough", "guide", "guides"}:
         return {"answer": "Watch the classroom walkthrough to see how Nexusclass works.",
                 "video": WALKTHROUGH_URL}
@@ -91,10 +97,26 @@ def _guide(question: str, role: str | None) -> dict:
     if words & {"studio", "flashcards", "practice", "revision"}:
         return {"answer": "Open AI Studio, choose Understand, Notes, Plan or Practice, then type "
                 "your question. You can attach a file under Study Material."}
-    if words and words <= {"hi", "hello", "hey", "help", "there", "please", "nexusclass"}:
-        return {"answer": "Hi! What would you like to do? I can help with attendance, live tests, "
-                "course notes and video guides."}
-    return {"answer": "Please try again shortly. I can still help with attendance, live tests or video guides."}
+    if re.search(r"\b(?:snap|nexus)[\s-]*class\b", text):
+        name = "Snap-Class (Nexusclass)" if "snap" in text else "Nexusclass"
+        return {"answer": f"{name} is a classroom app. Choose Open Student Space to check attendance, "
+                "read notes and see published marks. Choose Open Teacher Space to manage classes and grade work."}
+    if words and words <= {"hi", "hello", "hey", "help", "there", "please"}:
+        return {"answer": "Hi! I can help with attendance, live tests, Telegram alerts, course notes "
+                "and video guides. What would you like to do?"}
+    return {"answer": "I couldn’t get a live answer to that question. You can ask about attendance, "
+            "live tests, course notes, Telegram alerts or video guides here."}
+
+
+def _chat_status(error: Exception) -> str:
+    code = getattr(error, "code", None)
+    if isinstance(error, TimeoutError) or code in (408, 504):
+        return "Live chat timed out"
+    if code == 429:
+        return "Live chat limit reached. Try again later."
+    if code in (500, 502, 503):
+        return "Live chat is busy"
+    return "Live chat unavailable"
 
 
 def _respond() -> None:
@@ -118,7 +140,10 @@ def _respond() -> None:
         logging.getLogger(__name__).warning(
             "Help chat unavailable (%s, status %s)", type(error).__name__, getattr(error, "code", None)
         )
-        result = {"via": "offline", **_guide(question, role)}
+        result = {"via": "offline", "status": _chat_status(error), **_guide(question, role)}
+    # Retrying the last failed question updates its bubble in place.
+    if turns and turns[-1].get("via") == "offline" and turns[-1]["question"] == question:
+        turns.pop()
     turns.append({"question": question, **result})
     del turns[:-12]
 
@@ -135,7 +160,11 @@ def _conversation() -> list[dict]:
 
 @st.fragment
 def render_help_chat() -> None:
-    _CHAT(
+    event = _CHAT(
         key="nexus_help", height="content", data={"turns": _conversation()},
-        on_question_change=_respond,
+        on_question_change=_respond, on_telegram_change=lambda: None,
     )
+    if event.telegram:
+        from src.components.dialog_telegram import telegram_alerts_dialog
+
+        telegram_alerts_dialog()

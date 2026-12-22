@@ -32,7 +32,14 @@ async def chat_reply(question: str, history: list[dict], instruction: str) -> st
             contents.append(types.UserContent(parts=turn["question"]))
             contents.append(types.ModelContent(parts=turn["answer"]))
     contents.append(types.UserContent(parts=question))
-    options = types.HttpOptions(timeout=CHAT_TIMEOUT * 1000, retry_options=types.HttpRetryOptions(attempts=1))
+    # Retry a dropped connection or temporary server failure once within the same deadline.
+    options = types.HttpOptions(
+        timeout=CHAT_TIMEOUT * 1000,
+        retry_options=types.HttpRetryOptions(
+            attempts=2, initial_delay=0.5, jitter=0.25,
+            http_status_codes=[408, 500, 502, 503, 504],
+        ),
+    )
     async with genai.Client(api_key=get_api_key(), http_options=options).aio as client:
         # Bound the whole request even when DNS returns multiple unreachable addresses.
         response = await asyncio.wait_for(

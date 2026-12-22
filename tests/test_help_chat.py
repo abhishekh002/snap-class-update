@@ -1,8 +1,10 @@
-"""Offline checks for the corner chat's exam guidance."""
+"""Checks for live chat, retries and the corner chat's saved guides."""
 
 import asyncio
 from unittest import TestCase
 from unittest.mock import AsyncMock, patch
+
+from streamlit.testing.v1 import AppTest
 
 from src.ai import gemini
 from src.components import help_chat
@@ -57,6 +59,7 @@ class DirectChatTests(TestCase):
             self.send("Can I chaet on an exam?")
         self.generate.assert_awaited_once()
         self.assertEqual(self.state.help_turns[-1]["via"], "offline")
+        self.assertEqual(self.state.help_turns[-1]["status"], "Live chat timed out")
         self.assertIn("Cheating", self.state.help_turns[-1]["answer"])
         self.generate.side_effect = None
         self.generate.return_value.text = "Watch this. [WALKTHROUGH]"
@@ -65,13 +68,87 @@ class DirectChatTests(TestCase):
         self.assertEqual(self.state.help_turns[-1]["video"], help_chat.WALKTHROUGH_URL)
         self.assertEqual(self.state.help_turns[-1]["answer"], "Watch this.")
 
+    def test_retry_updates_failed_turn_and_keeps_previous_conversation(self):
+        self.generate.return_value.text = "Welcome"
+        self.send("Hello")
+        error = Exception("private error details")
+        error.code = 503
+        self.generate.side_effect = error
+        with self.assertLogs(help_chat.__name__, level="WARNING"):
+            self.send("snap class?")
+            self.send("snap class?")
+        self.assertEqual(len(self.state.help_turns), 2)
+        self.assertEqual(self.state.help_turns[-1]["status"], "Live chat is busy")
+        self.assertIn("Open Student Space", self.state.help_turns[-1]["answer"])
+        self.assertNotIn("private error details", str(self.state.help_turns))
+        self.generate.side_effect = None
+        self.generate.return_value.text = "Live app overview"
+        self.send("snap class?")
+        self.assertEqual(len(self.state.help_turns), 2)
+        self.assertEqual(self.state.help_turns[-1], {
+            "question": "snap class?", "via": "online", "answer": "Live app overview",
+        })
+        contents = self.generate.call_args.kwargs["contents"]
+        self.assertEqual([entry.parts[0].text for entry in contents], ["Hello", "Welcome", "snap class?"])
+
+    def test_client_retries_transient_failures_once_but_not_quota_errors(self):
+        self.generate.return_value.text = "Welcome"
+        self.send("Hello")
+        options = self.client.call_args.kwargs["http_options"].retry_options
+        self.assertEqual(options.attempts, 2)
+        self.assertIn(503, options.http_status_codes)
+        self.assertNotIn(429, options.http_status_codes)
+        self.assertNotIn(403, options.http_status_codes)
+
 
 class HelpChatTests(TestCase):
+    def test_product_aliases_and_specific_questions(self):
+        for question in ("snap class?", "What is Snap-Class?", "SnapClass", "Nexusclass"):
+            with self.subTest(question=question):
+                answer = _guide(question, None)["answer"]
+                self.assertIn("Open Student Space", answer)
+                self.assertIn("Open Teacher Space", answer)
+        self.assertIn("Start live test", _guide("Snap-Class exam", "student")["answer"])
+
     def test_corner_chat_uses_product_name_only(self):
         html = help_chat.read_asset("shared/help_chat.html")
         script = help_chat.read_asset("shared/help_chat.js")
         self.assertIn("Nexusclass Help", html)
         self.assertNotIn("gemini", (html + script).lower())
+
+    def test_telegram_shortcut_opens_account_dialog_without_chat_request(self):
+        from types import SimpleNamespace
+
+        app = AppTest.from_string("""
+from src.components.help_chat import render_help_chat
+render_help_chat()
+""")
+        with patch.object(help_chat, "_CHAT", return_value=SimpleNamespace(telegram=True)), \
+                patch.object(help_chat, "chat_reply") as ai, \
+                patch("src.telegram_alerts.bot_token", return_value="123:test"), \
+                patch("src.telegram_alerts.manual_chat", return_value=""), \
+                patch("src.telegram_alerts.linked_chat", return_value="") as lookup, \
+                patch("src.telegram_alerts.begin_link") as begin_link:
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertIn("Sign in", app.info[0].value)
+            lookup.assert_not_called()
+            for role in ("student", "teacher"):
+                app.session_state["login_type"] = role
+                app.session_state[f"{role}_data"] = {f"{role}_id": 42}
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.button[0].label, "Connect Telegram")
+                lookup.assert_called_with("42", "123:test", role=role)
+            begin_link.assert_not_called()
+            ai.assert_not_called()
+
+    def test_join_telegram_guide_includes_private_link_steps(self):
+        answer = _guide("and telegram join", None)["answer"]
+        for step in ("Student Space or Teacher Space", "Telegram Alerts", "Connect Telegram",
+                     "Open Telegram", "Tap Start", "five minutes", "Telegram connected"):
+            self.assertIn(step, answer)
+        self.assertNotIn("t.me/", answer)
 
     def test_cheating_questions_take_priority_over_general_guides(self):
         for question in (
@@ -96,7 +173,7 @@ class HelpChatTests(TestCase):
             ("How do you prevent cheating?", "teacher", "identity checks"),
             ("Can I use a cheat sheet?", "student", "if your teacher allows it"),
             ("How do I open chat in AI Studio?", None, "Open AI Studio"),
-            ("How do I get Telegram test alerts?", "student", "In Student Space"),
+            ("How do I get Telegram test alerts?", "student", "Sign in to Student Space"),
             ("How do I stop Telegram messages?", "teacher", "Disconnect Telegram"),
         )
         for question, role, expected in cases:
