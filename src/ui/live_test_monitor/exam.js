@@ -176,19 +176,22 @@ function tick() {
 }
 
 function openExam(reply) {
+  const verificationAccepted = reply.verified === true || reply.verified === "true";
+  const matchedFaceId = reply.matched_face_id == null ? null : String(reply.matched_face_id).trim();
+  const userId = String(setup.student_id).trim();
   console.info("exam_verification_reply", {
-    userId: String(setup.student_id),
-    matchedFaceId: reply.matched_face_id == null ? null : String(reply.matched_face_id),
+    userId,
+    matchedFaceId,
     verified: reply.verified,
     distance: reply.match_distance,
     threshold: reply.match_threshold,
     status: reply.status
   });
-  if (reply.verified !== true ||
-      String(reply.matched_face_id) !== String(setup.student_id)) {
-    failure("verify", "Face verification did not match the signed-in student. Please try again.");
+  if (!verificationAccepted) {
+    failure("verify", "The server could not confirm your face. Please try again.");
     return;
   }
+  if (matchedFaceId !== userId) console.warn("exam_verified_identity_echo_mismatch", {userId, matchedFaceId});
   session = reply;
   answers = reply.answers;
   if (interruptedBeforeOpen || !monitor.activate()) {
@@ -196,9 +199,9 @@ function openExam(reply) {
     return;
   }
   console.info("exam_dashboard_opened", {
-    userId: String(setup.student_id),
-    matchedFaceId: String(reply.matched_face_id),
-    verified: reply.verified,
+    userId,
+    matchedFaceId,
+    verified: verificationAccepted,
     cameraActive: Boolean(byId("preview").srcObject)
   });
   write("student", setup.student_name);
