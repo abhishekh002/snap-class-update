@@ -103,6 +103,7 @@ class LiveTestLoadingTests(TestCase):
         next_page.range.assert_called_once_with(500, 999)
 
     def test_resume_preserves_saved_answer_marks_and_original_timer(self):
+        self.session["student_data"]["face_embedding"] = [0.1] * 128
         self.rows("course_live_tests", [dict(
             id="t", subject_id=8, title="Algebra", duration_minutes=30,
             scheduled_start="2031-04-01T23:00:00Z", scheduled_end="2031-04-02T02:00:00Z",
@@ -113,8 +114,14 @@ class LiveTestLoadingTests(TestCase):
             id="saved", status="in_progress", started_at="2031-04-01T23:40:00Z",
             answers=[{"answer": 1, "marked_for_review": True}],
         )])
-        with patch.object(self.db, "verify_exam_face"):
+        verification = {
+            "verified": True, "matched_face_id": "7",
+            "distance": 0.1, "threshold": 0.6,
+        }
+        with patch.object(self.db, "verify_exam_face", return_value=verification) as verify:
             session = self.execute(self.db.begin_live_test, "t", 7, "frame")
+        verify.assert_called_once_with([0.1] * 128, "frame", student_id="7")
+        self.assertEqual(session["verification"], verification)
         self.assertEqual(session["course_code"], "MTH102")
         self.assertEqual(session["ends_at"], "2031-04-02T00:10:00+00:00")
         self.assertEqual(session["answers"], [{"answer": 1, "marked_for_review": True}])
@@ -136,7 +143,7 @@ class LiveTestLoadingTests(TestCase):
         with patch.object(self.db, "verify_exam_face", side_effect=PermissionError("Mismatch")) as verify:
             with self.assertRaises(PermissionError):
                 self.db.begin_live_test("t", 7, "fresh-frame")
-            verify.assert_called_once_with([0.1] * 128, "fresh-frame")
+            verify.assert_called_once_with([0.1] * 128, "fresh-frame", student_id="7")
             with self.assertRaises(PermissionError):
                 self.db.begin_live_test("t", 8, "fresh-frame")
             self.assertEqual(verify.call_count, 1)

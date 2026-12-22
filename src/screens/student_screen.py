@@ -1,4 +1,5 @@
 from io import BytesIO
+import logging
 from src.database.notes_db import get_note_download, get_notes_for_student
 from src.components.dialog_ai_chat import open_ai_chat_dialog, open_ai_learning_dialog
 from src.components.dialog_telegram import clear_telegram_link, dashboard_telegram_button
@@ -34,6 +35,9 @@ from src.pipelines.voice_pipeline import get_voice_embedding
 from src.ui import midnight, portal_bar, render_html, show_html
 
 from src.components.dialog_enroll import enroll_dialog
+
+
+logger = logging.getLogger(__name__)
 
 
 def _student_home():
@@ -462,8 +466,15 @@ def _face_login():
             image = np.asarray(Image.open(BytesIO(photo.getvalue())).convert("RGB"))
             matches, _, count = predict_attendance(image)
         except (APIError, RuntimeError, ValueError, OSError):
+            logger.exception("student_login_face_match_failed result=error")
             face_status("Scan unavailable", "Retake your photo or try again in a moment.")
             return
+        matched_ids = [str(match_id) for match_id in matches]
+        logger.info(
+            "student_login_face_match matched_face_ids=%s face_count=%d result=%s",
+            matched_ids, count,
+            "matched" if len(matched_ids) == 1 and count == 1 else "blocked",
+        )
         if not count:
             face_status("No face detected", "Centre your face inside the guide and try again.")
         elif count > 1:
@@ -475,7 +486,16 @@ def _face_login():
             if not student:
                 face_status("Profile unavailable", "Please retake the photo.")
                 return
+            logger.info(
+                "student_login_session_before user_id=%s student_data=%s",
+                str(student_id), bool(st.session_state.get("student_data")),
+            )
             st.session_state.update(is_logged_in=True, user_role="student", student_data=student)
+            logger.info(
+                "student_login_session_after user_id=%s student_data=%s user_role=%s",
+                str(student["student_id"]), bool(st.session_state.get("student_data")),
+                st.session_state.get("user_role"),
+            )
             st.toast(f"Welcome back, {student['name']}!")
             st.rerun()
         else:

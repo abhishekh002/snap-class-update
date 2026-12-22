@@ -26,23 +26,34 @@ class ExamIdentityTests(TestCase):
         self.enterContext(patch.dict(sys.modules, {"src.pipelines.face_pipeline": pipeline}))
 
     def test_exactly_one_matching_face(self):
-        verify_exam_face(self.profile, frame())
+        verification = verify_exam_face(self.profile, frame(), student_id=7)
+        self.assertEqual(verification["matched_face_id"], "7")
+        self.assertIs(verification["verified"], True)
+        self.assertEqual(verification["distance"], 0)
+        self.assertEqual(verification["threshold"], 0.6)
         self.assertEqual(self.encode.call_args.args[0].shape, (240, 320, 3))
 
     def test_rejects_absent_multiple_wrong_and_invalid_faces(self):
-        for observed in ([], [self.profile, self.profile], [[0.8] * 128], [[float("nan")] * 128], [[1]]):
-            with self.subTest(count=len(observed)), self.assertRaises(PermissionError):
+        cases = (
+            ([], "Keep only your face"),
+            ([self.profile, self.profile], "Keep only your face"),
+            ([[0.8] * 128], "Face did not match"),
+            ([[float("nan")] * 128], "Face could not be verified"),
+            ([[1]], "Face could not be verified"),
+        )
+        for observed, message in cases:
+            with self.subTest(count=len(observed)), self.assertRaisesRegex(PermissionError, message):
                 self.encode.return_value = observed
-                verify_exam_face(self.profile, frame())
+                verify_exam_face(self.profile, frame(), student_id=7)
 
     def test_missing_or_invalid_enrollment_is_never_accepted(self):
         for profile in (None, [], [0] * 128, [float("inf")] * 128, "invalid"):
             with self.assertRaises(PermissionError):
-                verify_exam_face(profile, frame())
+                verify_exam_face(profile, frame(), student_id=7)
         self.encode.assert_not_called()
 
     def test_bad_or_oversized_camera_input_never_reaches_encoder(self):
         for capture in ("", True, "bad-data", frame(950), "a" * 600001):
             with self.assertRaises(ValueError):
-                verify_exam_face(self.profile, capture)
+                verify_exam_face(self.profile, capture, student_id=7)
         self.encode.assert_not_called()

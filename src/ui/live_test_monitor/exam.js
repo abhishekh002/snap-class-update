@@ -18,7 +18,14 @@ function send(action, data = {}) {
 }
 
 const monitor = createMonitor({
-  verify: frame => send("verify", {frame}),
+  verify: frame => {
+    console.info("exam_face_capture_submitted", {
+      userId: String(setup.student_id),
+      framePresent: Boolean(frame),
+      sessionBefore: {verified: false, exam: false}
+    });
+    send("verify", {frame});
+  },
   interrupted: reason => {
     if (!session) interruptedBeforeOpen = reason;
     else finish("cancelled", reason);
@@ -169,12 +176,31 @@ function tick() {
 }
 
 function openExam(reply) {
+  console.info("exam_verification_reply", {
+    userId: String(setup.student_id),
+    matchedFaceId: reply.matched_face_id == null ? null : String(reply.matched_face_id),
+    verified: reply.verified,
+    distance: reply.match_distance,
+    threshold: reply.match_threshold,
+    status: reply.status
+  });
+  if (reply.verified !== true ||
+      String(reply.matched_face_id) !== String(setup.student_id)) {
+    failure("verify", "Face verification did not match the signed-in student. Please try again.");
+    return;
+  }
   session = reply;
   answers = reply.answers;
   if (interruptedBeforeOpen || !monitor.activate()) {
     finish("cancelled", interruptedBeforeOpen || "Verification interrupted");
     return;
   }
+  console.info("exam_dashboard_opened", {
+    userId: String(setup.student_id),
+    matchedFaceId: String(reply.matched_face_id),
+    verified: reply.verified,
+    cameraActive: Boolean(byId("preview").srcObject)
+  });
   write("student", setup.student_name);
   write("course", reply.course_code);
   write("exam-title", reply.title);
@@ -260,6 +286,10 @@ function failure(action, explanation) {
 function render(args) {
   if (!setup) {
     setup = args;
+    console.info("exam_component_ready", {
+      userId: String(args.student_id),
+      sessionBefore: {setup: false, exam: false}
+    });
     write("entry-title", args.title);
     write("identity-name", args.student_name);
     write("duration", args.duration + " minutes");

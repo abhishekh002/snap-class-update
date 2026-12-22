@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import io
+import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, time, timedelta
 from html import escape
@@ -37,6 +38,7 @@ from src.ui import UI_DIR, render_html, show_css
 
 
 LOCAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
+logger = logging.getLogger(__name__)
 _monitor = components.declare_component(
     "course_live_test_monitor",
     path=str(UI_DIR / "live_test_monitor"),
@@ -899,14 +901,25 @@ def _exam_event(entry: dict, event: dict, student_id: int | str) -> dict:
     if action == "verify":
         entry.pop("access", None)
         session = begin_live_test(test_id, student_id, event.get("frame"))
+        verification = session["verification"]
         entry["access"] = uuid4().hex
         entry["questions"] = session["questions"]
+        logger.info(
+            "exam_dashboard_open user_id=%s matched_face_id=%s verified=%s session_before=%s session_after=%s",
+            str(student_id), verification["matched_face_id"], verification["verified"],
+            {"entry": True, "access": False, "questions": False},
+            {"entry": True, "access": True, "questions": True},
+        )
         # Send only the sanitized question set, never the raw attempt or face profile.
         return {
             "status": "open", "access": entry["access"], "title": session["title"],
             "course_code": session["course_code"], "ends_at": session["ends_at"],
             "server_time": session["server_time"],
             "questions": session["questions"], "answers": session["answers"],
+            "verified": verification["verified"],
+            "matched_face_id": verification["matched_face_id"],
+            "match_distance": verification["distance"],
+            "match_threshold": verification["threshold"],
         }
     if action == "clear":
         # Replace the short-lived image event in Streamlit's widget state.
@@ -945,17 +958,43 @@ def _exam_room() -> None:
     key = entry["widget_key"]
     event = st.session_state.get(key)
     if isinstance(event, dict) and event.get("id") and event["id"] != entry.get("last_id"):
+        logger.info(
+            "exam_component_event user_id=%s action=%s event_id=%s session_before=%s",
+            str(student["student_id"]), event.get("action"), event["id"],
+            {"student_data": bool(student), "exam_entry": bool(entry),
+             "access": bool(entry.get("access")), "widget_event": True},
+        )
         try:
             reply = _exam_event(entry, event, student["student_id"])
         except (PermissionError, ValueError) as error:
+            logger.warning(
+                "exam_component_event_blocked user_id=%s action=%s error=%s",
+                str(student["student_id"]), event.get("action"), error,
+            )
             reply = {"status": "error", "message": str(error)}
         except (APIError, RuntimeError, OSError, RequestError):
+            logger.exception(
+                "exam_component_event_failed user_id=%s action=%s",
+                str(student["student_id"]), event.get("action"),
+            )
             reply = {"status": "error", "message": "The exam service could not complete this step. Please retry."}
         entry["last_id"] = event["id"]
         entry["reply"] = reply
+        logger.info(
+            "exam_component_reply user_id=%s action=%s status=%s verified=%s session_after=%s",
+            str(student["student_id"]), event.get("action"), reply.get("status"),
+            reply.get("verified"),
+            {"student_data": bool(st.session_state.get("student_data")),
+             "exam_entry": bool(st.session_state.get("examspace_entry")),
+             "access": bool(entry.get("access")),
+             "dashboard_section": st.session_state.get(
+                 f"student_dashboard_section_{student['student_id']}"
+             )},
+        )
 
     _monitor(
         key=key, default=None, title=entry["title"], student_name=student.get("name") or "Student",
+        student_id=str(student["student_id"]),
         duration=entry["duration"], resuming=entry["resuming"],
         reply_id=entry.get("last_id"), reply=entry.get("reply"),
     )

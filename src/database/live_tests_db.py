@@ -466,7 +466,11 @@ def begin_live_test(test_id: str, student_id: int | str, camera_frame: str) -> d
     student_id = _student_id(student_id)
     # Apply the same gate on every start and resume, before accessing questions
     # or creating an attempt. The browser cannot supply the reference profile.
-    verify_exam_face(st.session_state["student_data"].get("face_embedding"), camera_frame)
+    verification = verify_exam_face(
+        st.session_state["student_data"].get("face_embedding"),
+        camera_frame,
+        student_id=student_id,
+    )
     client = get_supabase_admin_client()
     test = _get_test(test_id, client)
     enrollment = _student_enrollment(client, student_id, str(test["subject_id"]), with_code=True)
@@ -535,6 +539,7 @@ def begin_live_test(test_id: str, student_id: int | str, camera_frame: str) -> d
         "answers": _normalize_answers(safe_questions, attempt.get("answers")),
         "questions": safe_questions,
         "ends_at": attempt_end.isoformat(),
+        "verification": verification,
         "title": test["title"],
         "course_code": (enrollment.get("subjects") or {}).get("subject_code") or f"Course {test['subject_id']}",
         "server_time": _now().isoformat(),
