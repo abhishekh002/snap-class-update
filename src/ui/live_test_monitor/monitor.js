@@ -155,12 +155,28 @@ export function createMonitor({ verify, interrupted, warn }) {
     const { signal } = listeners;
     phase.textContent = "Device check";
     setStatus("Choose Entire screen, then allow the camera and microphone.", true);
-    const sharing = navigator.mediaDevices.getDisplayMedia({
-      video: {displaySurface:"monitor"}, audio:false, monitorTypeSurfaces:"include",
-      selfBrowserSurface:"exclude", preferCurrentTab:false,
-    });
+    let sharing;
+    try {
+      sharing = navigator.mediaDevices.getDisplayMedia({
+        video: {displaySurface:"monitor"}, audio:false, monitorTypeSurfaces:"include",
+        selfBrowserSurface:"exclude", preferCurrentTab:false,
+      });
+    } catch (error) {
+      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
+        throw new Error("Screen sharing was not granted. Allow screen sharing for this site, then choose Retry setup.");
+      }
+      throw error;
+    }
     preparation = prepareChecks();
-    const display = await sharing;
+    let display;
+    try {
+      display = await sharing;
+    } catch (error) {
+      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
+        throw new Error("Screen sharing was not granted. Allow screen sharing for this site, then choose Retry setup.");
+      }
+      throw error;
+    }
     if (signal.aborted) { display.getTracks().forEach(t => t.stop()); return; }
     displayStream = display;
     const track = display.getVideoTracks()[0];
@@ -168,7 +184,18 @@ export function createMonitor({ verify, interrupted, warn }) {
       throw new Error("Choose Entire screen instead of a tab or a window.");
     }
     track.addEventListener("ended", () => cancel("screen sharing was stopped"), { signal });
-    const devices = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:true});
+    let devices;
+    try {
+      devices = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:true});
+    } catch (error) {
+      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
+        throw new Error("Camera and microphone permission was not granted. In your browser site settings, allow both Camera and Microphone, then choose Retry setup.");
+      }
+      if (error?.name === "NotFoundError" || error?.name === "DevicesNotFoundError") {
+        throw new Error("A camera or microphone was not found. Connect both devices, then choose Retry setup.");
+      }
+      throw error;
+    }
     if (signal.aborted) { devices.getTracks().forEach(t => t.stop()); return; }
     stream = devices;
     if (track.readyState !== "live" || !stream.getVideoTracks().length || !stream.getAudioTracks().length) {
