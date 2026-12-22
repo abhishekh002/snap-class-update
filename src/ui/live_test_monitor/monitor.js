@@ -52,11 +52,13 @@ export function createMonitor({ verify, interrupted, warn }) {
   let objectDetector, landmarker, poseLandmarker;
   let motionTimer, audioCheckTimer, calibrationTimeout, listeners;
   let active = false, starting = false, verifying = false, stopped = true;
+  let micReady = false;
   let voiceActivitySince = null;
   let warningCount = 0, nextWarningAt = 0;
 
   const stop = () => {
     active = starting = verifying = false;
+    micReady = false;
     stopped = true;
     listeners?.abort();
     assetController?.abort();
@@ -198,6 +200,7 @@ export function createMonitor({ verify, interrupted, warn }) {
     }
     if (signal.aborted) { devices.getTracks().forEach(t => t.stop()); return; }
     stream = devices;
+    micReady = true;
     if (track.readyState !== "live" || !stream.getVideoTracks().length || !stream.getAudioTracks().length) {
       throw new Error("Screen sharing, camera and microphone are all required.");
     }
@@ -218,8 +221,6 @@ export function createMonitor({ verify, interrupted, warn }) {
   start.addEventListener("click", async () => {
     start.disabled = true;
     try {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) throw new Error("Speech recognition is required. Use Chrome or Edge on a computer.");
       if (!stream) {
         await prepareDevices();
         return;
@@ -307,12 +308,11 @@ export function createMonitor({ verify, interrupted, warn }) {
       let lastVideoTime = -1;
       const startTime = Date.now();
       let faceReady = false;
-      let voiceReady = false;
       calibrationTimeout = setTimeout(() => {
         if (!verifying && !active) retry("Camera or voice checks timed out. Check your permissions and try again.");
       }, 35000);
       const activateWhenReady = () => {
-        if (!faceReady || !voiceReady || verifying || active || stopped) return;
+        if (!faceReady || !micReady || verifying || active || stopped) return;
         if (!video.videoWidth || !video.videoHeight) {
           retry("No live camera frame was available. Please try again.");
           return;
@@ -460,40 +460,39 @@ export function createMonitor({ verify, interrupted, warn }) {
         catch (error) { cancel(`face tracking failed: ${error.message}`); }
       }, 120);
 
-      recognizer = new SpeechRecognition();
-      recognizer.continuous = true;
-      recognizer.interimResults = true;
-      recognizer.lang = navigator.language || "en-US";
-      recognizer.onstart = () => {
-        voiceReady = true;
-        activateWhenReady();
-      };
-      recognizer.onresult = event => {
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = event.results[i][0]?.transcript?.trim() || "";
-          const recognizedText = transcript.replace(/[^\p{L}\p{N}]/gu, "");
-          // Interim transcripts arrive before a phrase is finalized, which
-          // helps catch brief or quiet speech sooner. Ignore punctuation-only noise.
-          if (recognizedText.length >= 3) {
-            reportDisturbance("Speech detected");
-            return;
-          }
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        try {
+          recognizer = new SpeechRecognition();
+          recognizer.continuous = true;
+          recognizer.interimResults = true;
+          recognizer.lang = navigator.language || "en-US";
+          recognizer.onresult = event => {
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const transcript = event.results[i][0]?.transcript?.trim() || "";
+              const recognizedText = transcript.replace(/[^\p{L}\p{N}]/gu, "");
+              if (recognizedText.length >= 3) {
+                reportDisturbance("Speech detected");
+                return;
+              }
+            }
+          };
+          recognizer.onerror = event => {
+            if (event.error === "network") {
+              setStatus("Voice recognition briefly lost connection. Microphone monitoring is still active…", true);
+            }
+          };
+          recognizer.onend = () => {
+            if ((active || starting) && !stopped && recognizer) {
+              try { recognizer.start(); }
+              catch (_) {}
+            }
+          };
+          recognizer.start();
+        } catch (_) {
+          recognizer = null;
         }
-      };
-      recognizer.onerror = event => {
-        if (["not-allowed", "service-not-allowed", "audio-capture"].includes(event.error)) {
-          cancel("microphone or speech recognition permission failed");
-        } else if (event.error === "network") {
-          setStatus("Voice recognition briefly lost connection and is retrying. Keep the test open…", true);
-        }
-      };
-      recognizer.onend = () => {
-        if ((active || starting) && !stopped) {
-          try { recognizer.start(); }
-          catch (_) { cancel("speech recognition stopped"); }
-        }
-      };
-      recognizer.start();
+      }
     } catch (error) {
       if (!stopped || !stream) retry(error.message || "Could not prepare your devices. Try again.");
     }
