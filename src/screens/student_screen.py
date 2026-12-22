@@ -1,6 +1,7 @@
 from io import BytesIO
 from src.database.notes_db import get_note_download, get_notes_for_student
 from src.components.dialog_ai_chat import open_ai_chat_dialog, open_ai_learning_dialog
+from src.components.dialog_telegram import clear_telegram_link, telegram_alerts_dialog
 from src.components.dialog_interactive_reader import interactive_reader_dialog
 from src.components.live_test import render_exam_entry, render_student_live_tests
 from src.components.markdown_utils import sanitize_mermaid_blocks
@@ -37,6 +38,7 @@ from src.components.dialog_enroll import enroll_dialog
 
 def _student_home():
     state = st.session_state
+    clear_telegram_link()
     state.update(is_logged_in=False, user_role=None, login_type=None)
     for key in ("student_data", "pending_student_photo", "home_exam_role", "student_face_editor"):
         state.pop(key, None)
@@ -71,6 +73,8 @@ def student_dashboard():
                               icon=":material/settings:" if name == "settings" else None,
                               type="primary" if name == section else "tertiary", width="stretch",
                               on_click=state.update, kwargs={nav_key: name})
+                if st.button("Telegram Alerts", key="student_telegram", type="tertiary", width="stretch"):
+                    telegram_alerts_dialog()
             with st.container(key="nx_rail_actions"):
                 st.button("Back to Home", key="student_dashboard_back_home", width="stretch",
                           on_click=_student_home)

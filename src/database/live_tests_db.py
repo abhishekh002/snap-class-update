@@ -208,7 +208,7 @@ def create_live_test(
     client = get_supabase_admin_client()
     owned_subject = (
         client.table("subjects")
-        .select("subject_id")
+        .select("subject_id,name")
         .eq("subject_id", note["subject_id"])
         .eq("teacher_id", teacher_id)
         .limit(1)
@@ -216,6 +216,8 @@ def create_live_test(
     )
     if not owned_subject.data:
         raise PermissionError("You can only publish live tests for your own courses.")
+    subject = owned_subject.data[0]
+    subject_name = subject.get("name") if isinstance(subject, dict) else None
     payload = {
         "note_id": None if note.get("_standalone_external") else str(note["id"]),
         "subject_id": str(note["subject_id"]),
@@ -232,8 +234,19 @@ def create_live_test(
     response = client.table("course_live_tests").insert(payload).execute()
     if not response.data:
         raise RuntimeError("The live test was not published.")
+
+    def enrolled_students():
+        rows = _pages(lambda: (
+            client.table("subject_students").select("student_id")
+            .eq("subject_id", payload["subject_id"]).order("student_id")
+        ))
+        for enrollment in rows:
+            yield enrollment["student_id"]
+
     notify_live_test_published(
         teacher_id=teacher_id,
+        subject_name=subject_name or "",
+        student_ids=enrolled_students(),
         title=payload["title"],
         scheduled_start=scheduled_start,
         duration_minutes=duration_minutes,

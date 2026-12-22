@@ -116,7 +116,7 @@ Source material:
     )
     notes = (response.text or "").strip()
     if not notes:
-        raise RuntimeError("Gemini did not return any study notes. Try again.")
+        raise RuntimeError("No study notes were generated. Please try again.")
     return notes
 
 

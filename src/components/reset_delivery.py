@@ -1,6 +1,5 @@
-"""Server-side email delivery and optional Telegram alerts for teacher resets."""
+"""Email delivery for teacher password reset codes."""
 
-import logging
 import os
 import smtplib
 import ssl
@@ -10,9 +9,6 @@ from email.utils import formataddr
 import streamlit as st
 
 from src.components.resend_email import send_password_reset_email
-from src.telegram_alerts import send_telegram_message
-
-logger = logging.getLogger(__name__)
 
 
 def _setting(name):
@@ -48,15 +44,3 @@ def send_reset_code(recipient, code):
         client.starttls(context=ssl.create_default_context())
         client.login(sender, password)
         client.send_message(message, from_addr=sender, to_addrs=[recipient])
-
-
-def notify_reset_event(teacher_id, *, completed=False):
-    """Only the account identifier and event go to the configured admin chat."""
-    token = _setting("TELEGRAM_BOT_TOKEN")
-    chat_id = _setting("TELEGRAM_BOT_CHAT_ID")
-    if not token or not chat_id:
-        return
-
-    event = "Password changed" if completed else "Password reset code emailed"
-    if not send_telegram_message(token, chat_id, f"Nexusclass AI • Teacher {teacher_id}\n{event}."):
-        logger.warning("Telegram did not confirm the teacher password reset alert.")

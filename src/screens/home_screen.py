@@ -1,12 +1,13 @@
 import streamlit as st
 
 from src.components.footer import render_footer
+from src.components.help_chat import WALKTHROUGH_URL
 from src.ui import UI_DIR, midnight, show_html
 
 
 @st.dialog("Classroom walkthrough", width="large")
 def _show_home_tutorial():
-    st.video("https://www.youtube.com/watch?v=3TwQtB3KcM4")
+    st.video(WALKTHROUGH_URL)
 
 
 def _open_portal(role, *, exams=False):

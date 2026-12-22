@@ -71,7 +71,7 @@
  .stApp .nx-stat span,.stApp .nx-course .nx-stat span {font-size:12px}
  .stApp .nx-stat {display:flex;flex-direction:column;justify-content:space-between}
  .stApp .st-key-nx_navigation {grid-template-columns:repeat(2,minmax(0,1fr))}
- .stApp .st-key-nx_navigation>[data-testid="stElementContainer"]:last-child {grid-column:1/-1}
+ .stApp .st-key-nx_navigation>[data-testid="stElementContainer"]:last-child:nth-child(odd) {grid-column:1/-1}
  .stApp .st-key-nx_section_title .stButton button {padding:8px 12px}
  .stApp .st-key-nx_section_title .stButton button p {font-size:12px}
 }

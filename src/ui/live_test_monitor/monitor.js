@@ -1,3 +1,5 @@
+import {createObjectCheck, MIN_OBJECT_SCORE} from "./object_check.js";
+
 // Device and proctor checks stay on this page. Only the verification frame is sent to SmartClass.
 export function createMonitor({ verify, interrupted, warn }) {
   const video = document.getElementById("preview");
@@ -96,10 +98,10 @@ export function createMonitor({ verify, interrupted, warn }) {
     stop();
     interrupted(reason);
   };
-  const reportDisturbance = reason => {
+  const reportDisturbance = (reason, guidance = "") => {
     if (!active || stopped || Date.now() < nextWarningAt) return;
     nextWarningAt = Date.now() + 6000;
-    if (warningCount < 3) warn(++warningCount, reason);
+    if (warningCount < 3) warn(++warningCount, guidance ? reason + ". " + guidance : reason);
     else cancel(reason + " continued after three warnings");
   };
 
@@ -260,7 +262,7 @@ export function createMonitor({ verify, interrupted, warn }) {
           delegate: "CPU"
         },
         runningMode: "VIDEO",
-        scoreThreshold: 0.18,
+        scoreThreshold: MIN_OBJECT_SCORE,
         maxResults: 8
       });
       if (signal.aborted) { stop(); return; }
@@ -270,8 +272,7 @@ export function createMonitor({ verify, interrupted, warn }) {
       const referenceGaze = { x: null };
       let baselineFrames = 0;
       let movementHits = 0;
-      let prohibitedObjectHits = 0;
-      let lastObjectCheckAt = 0;
+      const checkObjects = createObjectCheck(objectDetector);
       let bodyMovementHits = 0;
       let torsoBaselineSamples = 0;
       const referenceTorso = { x: null, y: null };
@@ -311,23 +312,11 @@ export function createMonitor({ verify, interrupted, warn }) {
         const faces = result.faceLandmarks || [];
         const poseResult = poseLandmarker.detectForVideo(video, performance.now());
         const poses = poseResult.landmarks || [];
-        if (Date.now() - lastObjectCheckAt >= 500) {
-          lastObjectCheckAt = Date.now();
-          const objectResult = objectDetector.detectForVideo(video, performance.now());
-          const prohibited = (objectResult.detections || []).find(detection => {
-            const label = detection.categories?.[0]?.categoryName?.toLowerCase() || "";
-            const score = detection.categories?.[0]?.score || 0;
-            const minScore = label === "cell phone" || label === "mobile phone" ? 0.18 : 0.32;
-            return score >= minScore && ["cell phone", "mobile phone", "book", "remote"].includes(label);
-          });
-          prohibitedObjectHits = prohibited
-            ? prohibitedObjectHits + 1
-            : Math.max(0, prohibitedObjectHits - 0.5);
-          if (prohibitedObjectHits >= 2) {
-            const label = prohibited.categories?.[0]?.categoryName || "prohibited item";
-            reportDisturbance(`${label} detected in the camera view`);
-            prohibitedObjectHits = 0;
-          }
+        // Setup frames and frames from a previous warning cannot count toward a new one.
+        if (active && Date.now() >= nextWarningAt) {
+          const item = checkObjects(video, performance.now());
+          if (item === "phone") reportDisturbance("Possible phone in view", "Put phones away and check your camera preview.");
+          else if (item) reportDisturbance(`${item} detected in the camera view`);
         }
         if (faces.length > 1) {
           if (!active && !verifying) setStatus("Only the registered student should be in view.");

@@ -14,6 +14,7 @@ from src.components.live_test import (
 )
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
+from src.components.dialog_telegram import clear_telegram_link, telegram_alerts_dialog
 
 from datetime import datetime, timezone
 
@@ -188,10 +189,13 @@ def teacher_dashboard():
                         type="primary" if current_tab == tab else "tertiary",
                         on_click=st.session_state.update, kwargs={"current_teacher_tab": tab},
                     )
+                if st.button("Telegram Alerts", key="teacher_telegram", type="tertiary", width="stretch"):
+                    telegram_alerts_dialog()
             with st.container(key="nx_rail_actions"):
                 if st.button("AI Studio", key="teacher_ai_header_btn", type="primary", width="stretch"):
                     open_ai_learning_dialog(audience="teacher")
                 if st.button("Logout", key="teacher_logout", width="stretch"):
+                    clear_telegram_link()
                     for key in ("teacher_data", "current_teacher_tab", "attendance_images"):
                         st.session_state.pop(key, None)
                     st.session_state.teacher_login_type = "login"

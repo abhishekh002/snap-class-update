@@ -12,6 +12,7 @@ if project_root_text in sys.path:
 sys.path.insert(0, project_root_text)
 
 from src.screens.home_screen import home_screen
+from src.components.help_chat import render_help_chat
 
 PAGE_ICON_PATH = PROJECT_ROOT / "src" / "assets" / "page-icon.png"
 load_dotenv(PROJECT_ROOT / ".env")
@@ -62,6 +63,8 @@ def main():
             case None:
                 home_screen()
 
+    if not st.session_state.get("examspace_entry"):
+        render_help_chat()
 
     join_code = st.query_params.get("join-code")
     if join_code:

@@ -44,7 +44,7 @@ def blackboard_digitizer_dialog():
             st.error("Please take or upload a blackboard photo first.")
             return
 
-        with st.spinner("🧠 Gemini Vision is transcribing handwriting, LaTeX formulas, and diagrams..."):
+        with st.spinner("Transcribing handwriting, formulas, and diagrams…"):
             try:
                 transcription = sanitize_mermaid_blocks(
                     digitize_blackboard_image(image_file.getvalue(), mime_type="image/jpeg")

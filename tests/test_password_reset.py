@@ -40,10 +40,9 @@ class PasswordResetTests(TestCase):
         self.smtp = self.enterContext(patch.object(delivery.smtplib, "SMTP"))
         self.client = self.smtp.return_value.__enter__.return_value
         self.post = self.enterContext(patch.object(requests, "post"))
-        self.post.return_value = Mock(status_code=200, json=lambda: {"ok": True})
         self.resend = self.enterContext(patch.object(delivery, "send_password_reset_email"))
 
-    def test_gmail_sends_code_to_teacher_and_only_status_to_admin(self):
+    def test_reset_sends_email_without_telegram_even_with_bot_configured(self):
         self.reset.request_password_reset(" Teacher@Example.test ")
         self.lookup.assert_called_once_with("teacher@example.test")
         self.smtp.assert_called_once_with("smtp.gmail.com", 587, timeout=10)
@@ -53,6 +52,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(message["To"], "teacher@example.test")
         self.assertIn("012345", message.get_content())
         self.resend.assert_not_called()
+        self.post.assert_not_called()
 
         pending = self.state["password_reset_otp"]
         self.assertNotIn("code", pending)
@@ -62,15 +62,7 @@ class PasswordResetTests(TestCase):
             self.assertTrue(self.reset.finish_password_reset(pending, "example-password"))
             update.assert_called_once_with(12, "example-password")
         self.assertNotIn("password_reset_otp", self.state)
-        alerts = [call.kwargs["json"] for call in self.post.call_args_list]
-        self.assertEqual(len(alerts), 2)
-        self.assertIn("code emailed", alerts[0]["text"])
-        self.assertIn("Password changed", alerts[1]["text"])
-        for alert in alerts:
-            self.assertEqual(alert["chat_id"], "1234")
-            self.assertNotIn("012345", alert["text"])
-            self.assertNotIn("teacher@example.test", alert["text"])
-            self.assertNotIn("example-password", alert["text"])
+        self.post.assert_not_called()
 
     def test_unknown_teacher_and_failed_email_do_not_send_alerts(self):
         self.lookup.return_value = None
@@ -83,16 +75,10 @@ class PasswordResetTests(TestCase):
         self.assertNotIn("password_reset_otp", self.state)
         self.post.assert_not_called()
 
-    def test_telegram_failure_does_not_prevent_reset_or_log_the_token(self):
-        self.post.side_effect = requests.Timeout("URL includes test-bot-token")
-        with self.assertLogs(delivery.logger, level="WARNING") as captured:
-            self.reset.request_password_reset("teacher@example.test")
-            pending = self.state["password_reset_otp"]
-            self.assertTrue(self.reset.verify_password_reset_code(pending, "012345"))
-            with patch.object(self.reset, "update_teacher_password", return_value=True):
-                self.assertTrue(self.reset.finish_password_reset(pending, "example-password"))
-        self.assertNotIn("test-bot-token", str(captured.output))
-        self.assertNotIn("password_reset_otp", self.state)
+    def test_verified_link_password_change_never_contacts_telegram(self):
+        with patch.object(self.reset, "update_teacher_password", return_value=True):
+            self.assertTrue(self.reset.finish_password_reset({"teacher_id": 12}, "example-password"))
+        self.post.assert_not_called()
 
     def test_each_successful_send_starts_a_new_full_minute(self):
         email = "teacher@example.test"
@@ -105,7 +91,7 @@ class PasswordResetTests(TestCase):
             self.assertEqual(self.reset.request_password_reset(email), (False, "cooldown"))
             self.assertIs(self.state["password_reset_otp"], first)
             self.assertEqual(self.client.send_message.call_count, 1)
-            self.assertEqual(self.post.call_count, 1)
+            self.post.assert_not_called()
             self.state["password_reset_code"] = "012345"
             clock.return_value = 160
             self.assertEqual(self.reset.reset_resend_wait(email), 0)
@@ -121,6 +107,7 @@ class PasswordResetTests(TestCase):
             self.assertEqual(self.reset.reset_resend_wait("other@example.test"), 0)
             self.assertEqual(self.reset.request_password_reset(email), (False, "cooldown"))
             self.assertEqual(self.client.send_message.call_count, 2)
+            self.post.assert_not_called()
 
     def test_failed_delivery_releases_lock_and_minute_starts_after_delivery(self):
         email = "teacher@example.test"

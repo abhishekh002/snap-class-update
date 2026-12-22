@@ -15,7 +15,7 @@ from src.database.db import (
     get_teacher_for_password_reset,
     update_teacher_password,
 )
-from src.components.reset_delivery import notify_reset_event, send_reset_code
+from src.components.reset_delivery import send_reset_code
 
 RESET_RESEND_SECONDS = 60
 
@@ -169,7 +169,6 @@ def request_password_reset(email):
     }
     # Explicitly clear the widget too, including the value from the prior send.
     st.session_state["password_reset_code"] = ""
-    notify_reset_event(teacher_id)
     return True, "email_sent"
 
 
@@ -179,5 +178,4 @@ def finish_password_reset(teacher, password):
     if not update_teacher_password(teacher_id, password):
         return False
     st.session_state.pop("password_reset_otp", None)
-    notify_reset_event(teacher_id, completed=True)
     return True

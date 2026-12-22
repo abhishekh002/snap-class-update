@@ -278,7 +278,7 @@ def interactive_reader_dialog(note: dict):
                             simplified = explain_note_concept(note_content)
                     except errors.ServerError:
                         st.warning(
-                            "Gemini is temporarily busy. Please wait a moment and try again."
+                            "The AI tutor is busy. Please try again in a moment."
                         )
                     except errors.APIError as error:
                         st.error(f"Could not simplify this note: {error}")

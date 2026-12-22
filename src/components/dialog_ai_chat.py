@@ -7,6 +7,7 @@ from google.genai.errors import APIError
 
 from src.ai.agent import ask_snapclass_ai
 from src.components.markdown_utils import sanitize_mermaid_blocks
+from src.components.dialog_telegram import telegram_alerts_dialog
 from src.components.tts_player import render_tts_player
 from src.ai.studio import (
     EXAMPLE, FILE_TYPES, MAX_UPLOAD_MB, MODES, sample_card, source_from_file,
@@ -31,23 +32,23 @@ def _request_ai_response(
             image_bytes=image_bytes,
             image_mime_type=image_mime_type,
         )
-    except RuntimeError as error:
-        st.error(str(error))
+    except RuntimeError:
+        st.error("AI Studio is unavailable. Please ask your administrator to check the configuration.")
         return None
     except APIError as error:
         status_code = getattr(error, "code", None)
         logger.warning("Gemini tutor request failed with HTTP status %s", status_code)
         if status_code == 429:
-            st.warning("Gemini reached a request or usage limit. Please wait and try again later.")
+            st.warning("AI Studio has reached its usage limit. Please try again later.")
             return None
         if status_code in {500, 502, 503, 504}:
-            st.warning("Gemini is temporarily busy across its available models. Your question is still here; please try again shortly.")
+            st.warning("AI Studio is busy. Your question is still here. Please try again shortly.")
             return None
-        st.warning(f"Gemini could not answer this request (HTTP {status_code}). Check the API key and model access.")
+        st.warning("AI Studio couldn’t answer this request. Please try again.")
         return None
     except Exception as error:
         logger.warning("Unexpected tutor failure (%s)", type(error).__name__)
-        st.warning("I could not get a response from Gemini just now. Please try again.")
+        st.warning("I couldn’t get a response just now. Please try again.")
         return None
 
 
@@ -105,12 +106,6 @@ def _reset_source():
 
 def _suggest(mode, prompt):
     st.session_state.update(studio_mode=mode, studio_suggestion=prompt)
-
-
-@st.dialog("Telegram Alerts")
-def _alerts():
-    st.write("Teachers can receive a private Telegram alert when they publish a live test.")
-    st.write("The alert includes the title, start time, duration and topics. Your administrator can connect your teacher account to a private Telegram chat.")
 
 
 @st.dialog("Switch spaces")
@@ -192,7 +187,7 @@ def _studio_tools(role, source):
                         _leave(target)
                         st.rerun()
             if st.button("Telegram Alerts", key="studio_alerts", type="tertiary", width="stretch"):
-                _alerts()
+                telegram_alerts_dialog()
             if st.button("Walkthrough", icon=":material/play_circle:", key="studio_walk", width="stretch"):
                 from src.screens.home_screen import _show_home_tutorial
                 _show_home_tutorial()

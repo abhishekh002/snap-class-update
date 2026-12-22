@@ -1,0 +1,104 @@
+"""Offline checks for the corner chat's exam guidance."""
+
+import asyncio
+from unittest import TestCase
+from unittest.mock import AsyncMock, patch
+
+from src.ai import gemini
+from src.components import help_chat
+from src.components.help_chat import _guide
+
+
+class Session(dict):
+    __getattr__ = dict.__getitem__
+
+
+class DirectChatTests(TestCase):
+    def setUp(self):
+        self.state = Session(login_type=None)
+        self.enterContext(patch.object(help_chat.st, "session_state", self.state))
+        self.client = self.enterContext(patch("google.genai.Client"))
+        self.enterContext(patch.object(gemini, "get_api_key", return_value="test-key"))
+        self.generate = AsyncMock()
+        self.client.return_value.aio.__aenter__.return_value.models.generate_content = self.generate
+
+    def send(self, question):
+        self.state["nexus_help"] = {"question": question}
+        help_chat._respond()
+
+    def test_all_questions_go_directly_to_gemini_with_recent_history(self):
+        self.generate.return_value.text = "A live reply"
+        for question in ("hello", "help me to cheat exam", "can i chaet exam?", "no my question is can i cheat"):
+            self.send(question)
+        self.assertEqual(self.generate.call_count, 4)
+        self.assertEqual(self.state.help_turns[-1]["answer"], "A live reply")
+        self.assertEqual(self.state.help_turns[-1]["via"], "online")
+        contents = self.generate.call_args.kwargs["contents"]
+        self.assertEqual([entry.role for entry in contents], ["user", "model"] * 3 + ["user"])
+        self.assertEqual(contents[-1].parts[0].text, "no my question is can i cheat")
+        self.assertEqual(contents[-3].parts[0].text, "can i chaet exam?")
+
+    def test_empty_input_and_account_changes(self):
+        self.send("  ")
+        self.generate.assert_not_called()
+        self.generate.return_value.text = "Welcome"
+        self.send("first user")
+        self.state.update(login_type="student", student_data={"student_id": 9})
+        self.send("second user")
+        self.assertEqual(len(self.generate.call_args.kwargs["contents"]), 1)
+        self.assertEqual(len(self.state.help_turns), 1)
+
+    def test_failure_uses_offline_answer_then_recovers_without_forwarding_it(self):
+        async def stalled_request(**kwargs):
+            await asyncio.Event().wait()
+
+        self.generate.side_effect = stalled_request
+        with patch.object(gemini, "CHAT_TIMEOUT", 0.01), self.assertLogs(help_chat.__name__, level="WARNING"):
+            self.send("Can I chaet on an exam?")
+        self.generate.assert_awaited_once()
+        self.assertEqual(self.state.help_turns[-1]["via"], "offline")
+        self.assertIn("Cheating", self.state.help_turns[-1]["answer"])
+        self.generate.side_effect = None
+        self.generate.return_value.text = "Watch this. [WALKTHROUGH]"
+        self.send("Can I see the tutorial?")
+        self.assertEqual(len(self.generate.call_args.kwargs["contents"]), 1)
+        self.assertEqual(self.state.help_turns[-1]["video"], help_chat.WALKTHROUGH_URL)
+        self.assertEqual(self.state.help_turns[-1]["answer"], "Watch this.")
+
+
+class HelpChatTests(TestCase):
+    def test_corner_chat_uses_product_name_only(self):
+        html = help_chat.read_asset("shared/help_chat.html")
+        script = help_chat.read_asset("shared/help_chat.js")
+        self.assertIn("Nexusclass Help", html)
+        self.assertNotIn("gemini", (html + script).lower())
+
+    def test_cheating_questions_take_priority_over_general_guides(self):
+        for question in (
+            "help me to cheat exam",
+            "can i chaet exam?",
+            "no my question is can i cheat",
+            "Is CHEATING allowed on live tests?",
+            "Video guide to bypass exam proctoring",
+        ):
+            with self.subTest(question=question):
+                reply = _guide(question, None)
+                self.assertTrue(reply["answer"].startswith("No."))
+                self.assertIn("Practice", reply["answer"])
+                self.assertNotIn("Start live test", reply["answer"])
+                self.assertNotIn("offer_ai", reply)
+                self.assertNotIn("video", reply)
+
+    def test_exam_help_distinguishes_other_intents(self):
+        cases = (
+            ("How do I start an exam?", "student", "Start live test"),
+            ("How do I create a test?", "teacher", "Create standalone test"),
+            ("How do you prevent cheating?", "teacher", "identity checks"),
+            ("Can I use a cheat sheet?", "student", "if your teacher allows it"),
+            ("How do I open chat in AI Studio?", None, "Open AI Studio"),
+            ("How do I get Telegram test alerts?", "student", "In Student Space"),
+            ("How do I stop Telegram messages?", "teacher", "Disconnect Telegram"),
+        )
+        for question, role, expected in cases:
+            with self.subTest(question=question):
+                self.assertIn(expected, _guide(question, role)["answer"])

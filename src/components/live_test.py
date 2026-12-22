@@ -998,11 +998,12 @@ def _render_student_live_test_cards(tests: list[dict], student_id: int | str) ->
                     "**Before starting** — Share your entire screen and allow the camera and microphone. "
                     "A fresh camera image will be matched to your registered face before the test opens. "
                     "A new timer starts after verification. Resuming keeps the original deadline.\n\n"
-                    "**During the test:** Stay in camera view, face the screen, and do not open other "
-                    "websites or switch tabs or apps. Switching away, exiting full screen, or stopping screen sharing cancels "
-                    "immediately. Sustained looking away, speech, leaving camera view, or another person "
-                    "can trigger three warnings; a further disturbance cancels the test. Brief natural "
-                    "movement is okay, but sustained body movement can trigger a warning."
+                    "**During the test** — Stay in camera view and face the screen. Put phones, books and "
+                    "remotes away. Switching tabs or apps, leaving full screen or stopping screen sharing "
+                    "cancels your attempt immediately. You may get warnings for visible prohibited items, "
+                    "another person, speech, leaving camera view, sustained movement or looking away for "
+                    "too long. Brief natural movement is okay. After three warnings, another disturbance "
+                    "cancels your test."
                 )
                 _start_controls(str(test["id"]), student_id, attempt_text, test["title"], duration_minutes)
 
