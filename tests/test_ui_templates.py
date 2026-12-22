@@ -74,6 +74,8 @@ class UITemplateTests(TestCase):
         self.assertIn("micReady = true", monitor_script)
         self.assertIn("!faceReady || !micReady", monitor_script)
         self.assertNotIn("speech recognition is required", monitor_script)
+        self.assertIn("800 / Math.max(video.videoWidth, video.videoHeight)", monitor_script)
+        self.assertIn('toDataURL("image/jpeg", .94)', monitor_script)
         self.assertTrue((component / "monitor.js").is_file())
         self.assertIn('id="grid"', html)
         self.assertIn('id="preview"', html)

@@ -318,11 +318,11 @@ export function createMonitor({ verify, interrupted, warn }) {
           return;
         }
         const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 512 / Math.max(video.videoWidth, video.videoHeight));
+        const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
         canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-        const frame = canvas.toDataURL("image/jpeg", .9).split(",")[1];
+        const frame = canvas.toDataURL("image/jpeg", .94).split(",")[1];
         canvas.width = canvas.height = 0;
         verifying = true;
         clearTimeout(calibrationTimeout);
