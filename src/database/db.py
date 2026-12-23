@@ -177,6 +177,23 @@ def update_student_voice_embedding(student_id, voice_embedding):
 
 
 def create_subject(subject_code: str, name: str, section: str, teacher_id: int):
+    subject_code = " ".join(str(subject_code or "").strip().upper().split()).replace(" ", "")
+    name = " ".join(str(name or "").strip().split())
+    section = " ".join(str(section or "").strip().upper().split())
+
+    if not subject_code:
+        raise ValueError("Please enter a subject code.")
+    if len(subject_code) > 32:
+        raise ValueError("Subject code must be 32 characters or fewer.")
+    if len(name) < 2:
+        raise ValueError("Please enter a valid subject name.")
+    if len(name) > 100:
+        raise ValueError("Subject name must be 100 characters or fewer.")
+    if not section:
+        raise ValueError("Please enter a section.")
+    if len(section) > 20:
+        raise ValueError("Section must be 20 characters or fewer.")
+
     data = {
         "subject_code": subject_code,
         "name": name,
