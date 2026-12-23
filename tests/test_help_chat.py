@@ -35,6 +35,7 @@ class DirectChatTests(TestCase):
         self.assertEqual(self.generate.call_count, 4)
         self.assertEqual(self.state.help_turns[-1]["answer"], "A live reply")
         self.assertEqual(self.state.help_turns[-1]["via"], "online")
+        self.assertEqual(self.generate.call_args.kwargs["model"], "gemini-3.5-flash-lite")
         contents = self.generate.call_args.kwargs["contents"]
         self.assertEqual([entry.role for entry in contents], ["user", "model"] * 3 + ["user"])
         self.assertEqual(contents[-1].parts[0].text, "no my question is can i cheat")
@@ -99,6 +100,14 @@ class DirectChatTests(TestCase):
         self.assertIn(503, options.http_status_codes)
         self.assertNotIn(429, options.http_status_codes)
         self.assertNotIn(403, options.http_status_codes)
+
+    def test_missing_model_has_actionable_offline_status(self):
+        error = Exception("model not found")
+        error.code = 404
+        self.generate.side_effect = error
+        with self.assertLogs(help_chat.__name__, level="WARNING"):
+            self.send("Hello")
+        self.assertEqual(self.state.help_turns[-1]["status"], "Live chat model unavailable")
 
 
 class HelpChatTests(TestCase):

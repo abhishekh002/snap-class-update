@@ -6,7 +6,7 @@ import os
 import streamlit as st
 
 
-GEMINI_MODEL = "gemini-flash-lite-latest"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 CHAT_TIMEOUT = 12
 
 

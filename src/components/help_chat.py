@@ -117,6 +117,8 @@ def _chat_status(error: Exception) -> str:
         return "Live chat timed out"
     if code == 429:
         return "Live chat limit reached. Try again later."
+    if code == 404:
+        return "Live chat model unavailable"
     if code in (500, 502, 503):
         return "Live chat is busy"
     return "Live chat unavailable"
