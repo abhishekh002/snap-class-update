@@ -2,25 +2,25 @@
 .stApp .st-key-nx_auth {gap:32px;min-height:calc(100svh - 136px);justify-content:flex-start}
 .stApp .st-key-nx_auth .st-key-nx_bar {box-shadow:none;background:none;border:0;border-bottom:1px solid var(--nx-line);padding:0 0 16px;border-radius:0}
 .stApp .st-key-nx_auth .nx-symbol {background:var(--nx-inset);color:var(--nx-ink);border:1px solid var(--nx-line)}
-.stApp .st-key-nx_auth .st-key-nx_bar button {border-color:var(--nx-line)}
+.stApp .st-key-nx_auth .st-key-nx_bar button {border-color:var(--nx-control)}
 .stApp .st-key-nx_auth_grid {display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:32px;align-items:start}
 .st-key-nx_auth_grid>[data-testid="stLayoutWrapper"] {min-width:0}
-.stApp .nx-auth-copy {padding:10px 20px 4px 0}
-.stApp .nx-auth-copy h1 {font-size:clamp(26px,2.05vw,28px)}
-.stApp .nx-auth-copy p {font-size:16px;margin:14px 0 24px;color:var(--nx-muted)}
-.stApp .nx-auth-copy ul {list-style:none;padding-left:0;margin:0}
-.stApp .nx-auth-copy li {margin:10px 0;font-size:14px}
-.stApp .nx-auth-copy li:before {content:"";display:inline-block;border-radius:50%;background:var(--nx-coral);width:8px;height:8px;margin-right:12px}
-.stApp :is(.st-key-nx_auth_fields,.st-key-teacher_reset_panel) {gap:16px;padding:clamp(20px,2.4vw,28px);border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-card)}
-.stApp .st-key-teacher_reset_panel {max-width:650px;margin:30px auto}
+.stApp .nx-auth-copy {padding-block:12px 4px;padding-inline-end:24px;text-align:start}
+.stApp .nx-auth-copy h1 {font-size:clamp(1.625rem,2.05vw,1.75rem)}
+.stApp .nx-auth-copy p {font-size:1rem;margin:16px 0 24px;color:var(--nx-muted)}
+.stApp .nx-auth-copy ul {list-style:none;padding-inline:0;margin:0}
+.stApp .nx-auth-copy li {display:flex;align-items:baseline;gap:12px;margin:12px 0;font-size:0.875rem}
+.stApp .nx-auth-copy li:before {content:"";display:block;flex:none;border-radius:50%;background:var(--nx-coral);width:8px;height:8px}
+.stApp :is(.st-key-nx_auth_fields,.st-key-teacher_reset_panel) {gap:16px;padding:var(--nx-panel-pad);border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-card)}
+.stApp .st-key-teacher_reset_panel {max-width:650px;margin:32px auto}
 .stApp .st-key-nx_auth_fields .stButton button {min-height:40px}
-.stApp .st-key-nx_auth_fields [data-testid="stWidgetLabel"] {font-size:14px}
+.stApp .st-key-nx_auth_fields [data-testid="stWidgetLabel"] {font-size:0.875rem}
 .stApp .st-key-nx_auth_fields [data-testid="stTextInput"] {width:100%;min-width:0}
-.stApp .st-key-nx_auth_fields .stButton button[kind="tertiary"] {color:#c9b7ff}
-[data-testid="stDialog"] .st-key-nx_reset_actions {gap:12px;align-items:center}
+.stApp .st-key-nx_auth_fields .stButton button[kind="tertiary"] {color:var(--nx-link)}
+[data-testid="stDialog"] .st-key-nx_reset_actions {gap:12px;align-items:center;justify-content:flex-end}
 @media(max-width:800px){
-.stApp .st-key-nx_auth_grid {grid-template-columns:1fr;gap:20px}
-.stApp .st-key-nx_auth {gap:20px;min-height:0}
+.stApp .st-key-nx_auth_grid {grid-template-columns:minmax(0,1fr);gap:24px}
+.stApp .st-key-nx_auth {gap:24px;min-height:0}
 .stApp .nx-auth-copy {padding:0}
 .stApp .nx-auth-copy ul {display:none}
 .stApp .nx-auth-copy p {margin:8px 0 0}

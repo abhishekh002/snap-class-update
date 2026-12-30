@@ -1,15 +1,15 @@
 .stApp .st-key-nx_photo_grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .st-key-nx_photo_grid>[data-testid="stElementContainer"] {min-width:0;background:var(--nx-inset);border-radius:12px;border:1px solid var(--nx-line);overflow:hidden}
-.stApp .st-key-nx_photo_grid img {aspect-ratio:4/3;width:100%;object-fit:contain}
+.stApp .st-key-nx_photo_grid img {aspect-ratio:var(--nx-photo-ratio);width:100%;object-fit:contain}
 .st-key-nx_photo_grid [data-testid="stImageCaption"] {padding:8px 12px}
 .stApp [class*="st-key-nx_teacher_course_"] .nx-surface {padding:0;border:0}
-.stApp [class*="st-key-nx_teacher_course_"] .nx-sub {font-size:14px;margin-top:10px}
-.stApp [class*="st-key-nx_teacher_course_"] .stButton button {padding:8px 14px;min-height:38px}
-.stApp :is([class*="st-key-delete_"],[class*="st-key-del_note_"]) .stButton button {color:#ffa794;border-color:#ff7a6655}
+.stApp [class*="st-key-nx_teacher_course_"] .nx-sub {font-size:0.875rem;margin-top:12px}
+.stApp [class*="st-key-nx_teacher_course_"] .stButton button {padding:8px 16px;min-height:38px}
+.stApp :is([class*="st-key-delete_"],[class*="st-key-del_note_"]) .stButton button {color:var(--nx-danger);border-color:#ff7a6655}
 @media(max-width:760px){.stApp .st-key-nx_photo_grid {grid-template-columns:1fr}}
-.st-key-nx_attendance_inputs [data-testid="stColumn"] [data-testid="stVerticalBlock"] {gap:6px}
-.stApp .nx-gallery-empty {display:grid;justify-items:center;gap:8px;background:var(--nx-inset);color:var(--nx-muted);border:1px dashed #ffffff35;border-radius:14px;padding:42px 16px;text-align:center;font-size:14px}
+.st-key-nx_attendance_inputs [data-testid="stColumn"] [data-testid="stVerticalBlock"] {gap:8px}
+.stApp .nx-gallery-empty {display:grid;justify-items:center;gap:8px;background:var(--nx-inset);color:var(--nx-muted);border:1px dashed #ffffff35;border-radius:14px;padding:42px 16px;text-align:center;font-size:0.875rem}
 .nx-gallery-empty svg {color:var(--nx-coral)}
-.nx-gallery-empty strong {color:var(--nx-ink);font-size:16px}
-.st-key-nx_gallery img {border-radius:12px;max-height:280px;object-fit:contain;background:#0a0d20}
-@media(max-width:760px){.stApp :is(.st-key-nx_attendance_inputs,.st-key-nx_gallery) {padding:15px}}
+.nx-gallery-empty strong {color:var(--nx-ink);font-size:1rem}
+.st-key-nx_gallery img {border-radius:var(--nx-media-radius);max-height:280px;object-fit:contain;background:#0a0d20}
+@media(max-width:760px){.stApp :is(.st-key-nx_attendance_inputs,.st-key-nx_gallery) {padding:16px}}

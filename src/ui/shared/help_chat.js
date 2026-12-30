@@ -38,6 +38,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     function requestAnswer(question, previousReply) {
         if (send.disabled) return;
         send.disabled = telegram.disabled = true;
+        form.setAttribute("aria-busy", "true");
         history.querySelector(".retry")?.remove();
         if (previousReply) {
             previousReply.replaceChildren("Thinking…");
@@ -58,6 +59,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     };
 
     send.disabled = telegram.disabled = false;
+    form.removeAttribute("aria-busy");
     history.replaceChildren();
     for (const turn of data.turns) {
         message("question", turn.question);

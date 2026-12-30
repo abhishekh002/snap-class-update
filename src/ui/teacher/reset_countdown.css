@@ -1,5 +1,5 @@
 button {
-    min-height: 2.65rem; padding: .55rem 1.15rem; border-radius: 24px;
+    min-height: 2.65rem; padding: 8px 16px; border-radius: 24px;
     border: 1px solid #ffffff22; background: #131630; color: #b4b8d6;
     font: 600 .94rem Geist, "Segoe UI", sans-serif; cursor: not-allowed;
 }
