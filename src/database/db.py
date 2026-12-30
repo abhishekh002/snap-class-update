@@ -307,12 +307,6 @@ def get_student_attendance(student_id):
     )
     return response.data
 
-def create_attendance(logs):
-    if not logs:
-        raise ValueError("There are no attendance records to save.")
-    response = supabase.table("attendance_logs").insert(logs).execute()
-    return response.data
-
 def get_attendance_for_teacher(teacher_id):
     response = (
         supabase.table("attendance_logs")

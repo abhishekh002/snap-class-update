@@ -4,20 +4,20 @@
 }
 [data-testid="stDialog"] [class*="st-key-nx_test_builder_"] {
   & [role="tablist"] {
-    display:flex; gap:4px; padding:4px; border:0; background:var(--nx-inset); border-radius:13px;
+    display:flex; flex-wrap:wrap; container-type:inline-size; gap:4px; padding:4px; border:0; background:var(--nx-inset); border-radius:13px;
   }
   & [role="tablist"]::after {display:none}
   & [role="tab"] {
     flex:1 1 auto; justify-content:center; color:var(--nx-muted); border-radius:10px;
-    min-height:38px; padding:6px 4px;
+    min-height:38px; height:auto; min-inline-size:0; padding:8px 4px;
   }
-  & [role="tab"] p {color:inherit; font-size:14px; font-weight:600}
+  & [role="tab"] p {text-align:center; white-space:normal; overflow-wrap:anywhere; color:inherit; font-size:0.875rem; font-weight:600}
   & [role="tab"]:hover {background:#ffffff0c; color:var(--nx-ink)}
-  & [role="tab"][aria-selected="true"] {background:#39315e; color:#e2d9ff}
+  & [role="tab"][aria-selected="true"] {background:#39315e; color:#e2d9ff;box-shadow:inset 0 -3px var(--nx-link)}
   & [role="tab"] > div:empty {display:none}
   & [role="tab"]:focus-visible {outline:2px solid var(--nx-amber); outline-offset:-2px}
   & [data-testid="stVerticalBlock"] {gap:12px}
-  & [data-testid="stCaptionContainer"] p {font-size:13px}
+  & [data-testid="stCaptionContainer"] p {font-size:0.8125rem}
   & [data-testid="stFileUploaderDropzone"] {
     padding:16px; background:#9b7bff0b; border:1px dashed #a589ffb0;
   }
@@ -32,8 +32,8 @@
   & [data-testid="stNumberInputContainer"] button {color:var(--nx-muted); background:transparent}
   & [data-testid="stNumberInputContainer"] button:hover {background:#ffffff12; color:var(--nx-ink)}
   & :is([data-testid="stDateInputField"],[data-testid="stTimeInputTimeDisplay"]) {
-    background:var(--nx-inset); color:var(--nx-ink); border:1px solid var(--nx-line);
-    border-radius:12px; min-height:42px;
+    background:var(--nx-inset); color:var(--nx-ink); border:1px solid var(--nx-control);
+    border-radius:12px; min-height:var(--nx-target);
   }
   & :is([data-testid="stDateInputField"],[data-testid="stTimeInputTimeDisplay"]) :is(button,[data-type]) {
     color:var(--nx-ink);
@@ -45,15 +45,20 @@
   & [data-testid="stExpander"] summary:hover {background:#262a4c}
   & [data-testid="stExpander"] details[open] summary {background:#292b50; color:#d8ceff}
   & .nx-test-draft {
-    display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between;
+    display:flex; align-items:center; flex-wrap:wrap; gap:12px; justify-content:space-between;
     padding:16px; background:var(--nx-inset); border-radius:14px; overflow-wrap:anywhere;
   }
-  & .nx-test-draft h3 {font-size:18px; margin:0}
-  & .nx-test-draft p {margin:4px 0 0; color:var(--nx-muted); font-size:14px}
-  & .nx-test-draft strong {color:#cfc1ff; font-size:14px}
+  & .nx-test-draft > div {flex:1 1 15rem; min-inline-size:0; text-align:start}
+  & .nx-test-draft h3 {font-size:1.125rem; margin:0}
+  & .nx-test-draft p {margin:4px 0 0; color:var(--nx-muted); font-size:0.875rem}
+  & .nx-test-draft strong {color:#cfc1ff; font-size:0.875rem}
+  /* Stack the steps if the dialog cannot fit their labels at the chosen font size. */
+  @container (max-width:15rem) {
+    & [role="tab"] {flex-basis:100%}
+  }
   @media(max-width:430px) {
-    & [role="tablist"] {gap:2px}
-    & [role="tab"] p {font-size:12px}
+    & [role="tablist"] {gap:4px}
+    & [role="tab"] p {font-size:0.75rem}
     & [data-testid="stFileUploaderDropzone"] {padding:12px}
   }
 }

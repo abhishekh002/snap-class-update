@@ -1,28 +1,32 @@
 .stApp [data-testid="stMainBlockContainer"]:has(.st-key-student_auth_panel) {max-width:1040px;padding:24px}
-.stApp .st-key-student_auth_panel {gap:26px}
-.stApp .nx-face-heading {text-align:center;margin:6px 0 12px}
-.stApp .nx-face-heading h1 {font-size:clamp(28px,3vw,36px)}
-.stApp .nx-face-heading p {font-size:16px}
-.stApp .st-key-face-login-camera {max-width:900px;margin:auto;padding:20px;background:var(--nx-card);border:1px solid var(--nx-line);border-radius:24px;box-shadow:var(--nx-shadow);gap:14px}
+.stApp .st-key-student_auth_panel {--face-width:900px;gap:24px}
+.stApp .nx-face-heading,.stApp .st-key-face-login-camera,.nx-face-state {
+  inline-size:100%;max-inline-size:var(--face-width,900px);margin-inline:auto;text-align:start
+}
+.stApp .nx-face-heading {margin-block:8px 12px}
+.stApp .nx-face-heading h1 {font-size:clamp(1.75rem,3vw,2.25rem)}
+.stApp .nx-face-heading p {font-size:1rem}
+.stApp .st-key-face-login-camera {padding:24px;background:var(--nx-card);border:1px solid var(--nx-line);border-radius:24px;box-shadow:var(--nx-shadow);gap:16px}
 .st-key-face-login-camera [data-testid="stCameraInput"] {position:relative;width:100%;max-width:none}
 .stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p),
 .stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video) {
- position:relative;height:auto;aspect-ratio:4/3;max-height:min(62svh,640px);width:100%;background:var(--nx-bg)
+ position:relative;height:auto;aspect-ratio:var(--nx-photo-ratio);max-height:min(62svh,640px);width:100%;background:var(--nx-bg)
 }
 .st-key-face-login-camera [data-testid="stCameraInput"] video {width:100%;height:100%;object-fit:contain}
 .st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video)::after {content:"";pointer-events:none;position:absolute;inset:14% 12% 7%;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 360' fill='none' stroke='%23e5e4ff' stroke-width='2.4' stroke-dasharray='8 8' opacity='.78'%3E%3Cellipse cx='150' cy='141' rx='82' ry='107'/%3E%3Cpath d='M66 311 Q76 249 150 249 Q224 249 234 311'/%3E%3C/svg%3E");filter:drop-shadow(0 1px 1px #090b22aa)}
 .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p)::before,
-.st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video)::before {content:"Camera ready";position:absolute;top:14px;left:14px;pointer-events:none;border-radius:24px;padding:6px 13px 6px 28px;border:1px solid var(--nx-line);background:radial-gradient(circle at 15px 50%,var(--nx-coral) 3px,transparent 4px),#1a1d3aed;z-index:1;font:600 12px var(--nx-font);color:var(--nx-ink)}
+.st-key-face-login-camera [data-testid="stCameraInputWebcamStyledBox"]:has(video)::before {content:"Camera ready";position:absolute;top:14px;inset-inline-start:14px;max-inline-size:calc(100% - 28px);pointer-events:none;border-radius:24px;padding-block:8px;padding-inline:32px 12px;border:1px solid var(--nx-line);background:radial-gradient(circle at var(--dot-position,15px) 50%,var(--nx-coral) 3px,transparent 4px),#1a1d3aed;z-index:1;font:600 0.75rem var(--nx-font);color:var(--nx-ink)}
+.st-key-face-login-camera:dir(rtl) {--dot-position:calc(100% - 15px)}
 .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]:has(button:disabled) [data-testid="stCameraInputWebcamStyledBox"]::before {display:none}
-.st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p)::before {content:"Permission needed";color:var(--nx-amber);background:#ffc15a16;border-color:#ffc15a45;padding:6px 12px}
+.st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div:has(>p)::before {content:"Permission needed";color:var(--nx-amber);background:#ffc15a16;border-color:#ffc15a45;padding:8px 12px}
 .stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div>p {color:var(--nx-ink);padding:0 16px}
-.stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div>p a {display:block;margin-top:5px;color:#c9b7ff}
-.stApp .nx-tips-row {list-style:none;margin:0;padding:4px 0;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px 20px;font:500 14px var(--nx-font);color:var(--nx-ink)}
-.stApp .nx-tip-item {display:flex;gap:8px;margin:0;align-items:center;font-size:14px;color:var(--nx-muted)}
-.nx-tip-icon {color:var(--nx-amber)}
-.nx-face-state {display:flex;align-items:center;flex-wrap:wrap;gap:12px;max-width:900px;margin:auto;padding:18px 20px;border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-card);color:var(--nx-muted);font:400 15px/1.5 var(--nx-font)}
-.nx-face-state strong {background:#ffc15a16;color:var(--nx-amber);padding:5px 12px;border-radius:24px;font-size:14px}
+.stApp .st-key-face-login-camera [data-testid="stCameraInputWebcamComponent"]>div>p a {display:block;margin-top:4px;color:#c9b7ff}
+.stApp .nx-tips-row {list-style:none;margin:0;padding:4px 0;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-start;gap:12px 24px;font:500 0.875rem var(--nx-font);color:var(--nx-ink)}
+.stApp .nx-tip-item {display:flex;gap:8px;margin:0;align-items:center;font-size:0.875rem;color:var(--nx-muted)}
+.nx-tip-icon {flex:none;color:var(--nx-amber)}
+.nx-face-state {display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 24px;border:1px solid var(--nx-line);border-radius:16px;background:var(--nx-card);color:var(--nx-muted);font:400 0.9375rem/1.5 var(--nx-font)}
+.nx-face-state strong {background:#ffc15a16;color:var(--nx-amber);padding:4px 12px;border-radius:24px;font-size:0.875rem}
 .nx-face-state.nx-scanning strong {background:#9b7bff22;color:#c9b7ff}
-.nx-face-state.nx-unknown strong {background:#ff7a6622;color:#ffa696}
+.nx-face-state.nx-unknown strong {background:#ff7a6622;color:var(--nx-danger)}
 .st-key-nx_new_student {margin-inline:auto}
-@media(max-width:620px){.stApp .st-key-face-login-camera{padding:12px}.stApp [data-testid="stMainBlockContainer"]:has(.st-key-student_auth_panel){padding:14px}.stApp .nx-tip-item{font-size:12px;gap:5px}.stApp .nx-tips-row{gap:8px 12px}}
+@media(max-width:620px){.stApp .st-key-face-login-camera{padding:12px}.stApp [data-testid="stMainBlockContainer"]:has(.st-key-student_auth_panel){padding:16px}.stApp .nx-tip-item{font-size:0.75rem;gap:4px}.stApp .nx-tips-row{display:grid;gap:8px}}

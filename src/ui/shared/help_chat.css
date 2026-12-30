@@ -1,15 +1,17 @@
 * {box-sizing:border-box}
 .corner {
-    --edge:20px;
+    --edge:16px;
+    --safe-side:max(var(--edge),env(safe-area-inset-right),env(safe-area-inset-left));
     --size:58px;
     --bottom:max(var(--edge),env(safe-area-inset-bottom));
     position:fixed;
-    right:max(var(--edge),env(safe-area-inset-right));
+    inset-inline-end:var(--safe-side);
     bottom:var(--bottom);
     z-index:1000;
     color-scheme:light;
+    text-align:start;overflow-wrap:anywhere;
     color:#0a0a0c;
-    font:400 15px/1.48 Geist,"Segoe UI",sans-serif;
+    font:400 0.9375rem/1.48 Geist,"Segoe UI",sans-serif;
     letter-spacing:normal;
 }
 button,input {font:inherit}
@@ -23,9 +25,10 @@ button {
     cursor:pointer;
     font-weight:650;
 }
+button:enabled:active {box-shadow:inset 0 0 0 2px currentColor}
 button:hover {background:#29292f}
 button:disabled {cursor:wait;opacity:.64}
-:focus-visible {outline:3px solid #8768f3;outline-offset:2px}
+:focus-visible {outline:3px solid #6741ca;outline-offset:2px}
 svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .launcher {
     width:var(--size);
@@ -37,32 +40,34 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
 .launcher svg {width:23px;height:23px}
 #help-panel {
     position:absolute;
-    right:0;
+    container-type:inline-size;
+    inset-inline-end:0;
     bottom:calc(100% + 13px);
-    width:min(400px,100vw - 2 * var(--edge));
-    max-height:calc(100dvh - var(--bottom) - var(--size) - 26px);
+    width:min(400px,100vw - 2 * var(--safe-side));
+    max-height:calc(100dvh - var(--nx-foot-height,0px) - var(--bottom) - var(--size) - 24px - env(safe-area-inset-top,0px));
     background:white;
     border:1px solid #d4d4db;
     border-radius:18px;
-    overflow:hidden;
+    overflow:auto;
     box-shadow:0 14px 50px #0003;
 }
 #help-panel:not([hidden]) {display:flex;flex-direction:column}
-.heading,form {display:flex;align-items:center;gap:10px;flex:none}
-.heading {justify-content:space-between;padding:11px 17px;font-size:16px}
-.heading strong {font-weight:600;margin-right:auto}
+.heading,form {display:flex;align-items:center;gap:12px;flex:none}
+.heading {justify-content:space-between;padding:12px 16px;font-size:1rem}
+.heading strong {font-weight:600;margin-inline-end:auto;min-inline-size:0}
 .telegram {
-    display:flex;align-items:center;gap:5px;
-    padding:8px 10px;border-radius:10px;
-    color:#075985;background:#e6f5ff;font-size:13px;
+    display:flex;align-items:center;gap:4px;
+    padding:8px 12px;border-radius:10px;
+    color:#075985;background:#e6f5ff;font-size:0.8125rem;
 }
 .telegram svg {width:16px;height:16px}
 .telegram:hover {background:#d1edff}
-.close {width:36px;height:36px;background:transparent;color:#51515d;border-radius:50%}
+.close {flex:none;width:44px;height:44px;background:transparent;color:#51515d;border-radius:50%}
 .close:hover {background:#f2f2f5}
 .messages {
-    padding:16px 18px;
+    padding:16px 16px;
     overflow:auto;
+    min-block-size:4em;
     overscroll-behavior:contain;
     max-height: min(390px,52dvh);
     background:#f4f4f5;
@@ -72,46 +77,54 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
 .answer,.question {
     width:fit-content;
     max-width:86%;
-    padding:10px 14px;
+    padding:12px 16px;
     border-radius:15px;
     overflow-wrap:anywhere;
     white-space:pre-wrap;
 }
-.answer {background:#fff;border-left:3px solid #0a0a0c}
-.question {margin-left:auto;background:#0a0a0c;color:#fff}
+.answer {background:#fff;border-inline-start:3px solid #0a0a0c}
+.question {margin-inline-start:auto;background:#0a0a0c;color:#fff}
 .history>* {margin-top:12px}
-.answer small {display:block;margin-bottom:6px;font-size:12px;color:#63636d}
-.retry {margin-top:10px;padding:7px 12px;border-radius:10px;font-size:14px}
+.answer small {display:block;margin-bottom:8px;font-size:0.75rem;color:#63636d}
+.retry {margin-top:12px;padding:8px 12px;border-radius:10px;font-size:0.875rem}
 .answer a {
     display:block;margin-top:8px;color:#31316d;font-weight:600;
     background:none;text-decoration:underline;text-underline-offset:3px;
 }
-form {padding:14px}
+form {padding:16px}
 input {
     flex:1;
     min-width:0;
-    height:40px;
-    padding:0 13px;
+    min-height:44px;text-align:start;
+    padding:0 12px;
     background:#f4f4f5;
     color:#0a0a0c;
-    border:1px solid #e4e4e7;
+    border:1px solid #83838d;
     border-radius:12px;
 }
-input::placeholder {color:#717179}
-form button {height:40px;border-radius:13px;padding:0 17px;font-size:16px}
+input::placeholder {color:#62626c;opacity:1}
+form button {min-height:44px;border-radius:13px;padding:0 16px;font-size:1rem}
 @media (max-width:640px), (max-height:460px) {
     .corner {--edge:12px;--size:50px}
-    .heading {padding:7px 12px}
+    .heading {padding:8px 12px}
     .messages {padding:12px}
-    form {padding:10px;gap:8px}
-    input {font-size:16px}
+    form {padding:12px;gap:8px}
+    input {font-size:1rem}
 }
 @media (max-width:390px) {
-    .heading {gap:5px;font-size:15px}
+    .heading {gap:4px;font-size:0.9375rem}
     .telegram {padding:8px}
     .alerts-label {display:none}
 }
+@container (max-width:16rem) {
+    .heading {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+    .telegram {grid-column:1/-1;justify-self:start}
+    .close {grid-area:1/2}
+    form {flex-wrap:wrap}
+    input {flex-basis:100%}
+    form button {margin-inline-start:auto}
+}
 @media (max-height:340px) {
     .corner:has(#help-panel:not([hidden])) .launcher {visibility:hidden}
-    #help-panel {bottom:0;max-height:calc(100dvh - var(--bottom) - 10px)}
+    #help-panel {bottom:0;max-height:calc(100dvh - var(--nx-foot-height,0px) - var(--bottom) - 10px)}
 }

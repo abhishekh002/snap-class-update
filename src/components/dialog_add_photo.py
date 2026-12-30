@@ -1,5 +1,4 @@
 from io import BytesIO
-from uuid import uuid4
 
 import streamlit as st
 from PIL import Image
@@ -22,36 +21,33 @@ def _angle_photo_uploader(number, title, description, key):
 
 
 @st.dialog("Capture or upload photos", width="large")
-def add_photos_dialog():
+def add_photos_dialog(session, scan):
+    if not session.is_current(st.session_state, scan):
+        st.warning("The attendance session changed. Reopen Add Photos.")
+        return
     show_html("dialogs/add_photo.html")
-
-    if "photo_dialog_batch_id" not in st.session_state:
-        st.session_state.photo_dialog_batch_id = uuid4().hex
-    batch_id = st.session_state.photo_dialog_batch_id
-
-    if "photo_tab" not in st.session_state:
-        st.session_state.photo_tab = "panoramic"
+    batch_id = scan.key
 
     t1, t2, t3 = st.columns(3)
 
     with t1:
-        type_pano = "primary" if st.session_state.photo_tab == "panoramic" else "tertiary"
+        type_pano = "primary" if session.photo_tab == "panoramic" else "tertiary"
         if st.button("Auditorium: 3 angles", type=type_pano, width="stretch", help="Capture left, center, and right views for a large lecture hall."):
-            st.session_state.photo_tab = "panoramic"
+            session.photo_tab = "panoramic"
 
     with t2:
-        type_camera = "primary" if st.session_state.photo_tab == "camera" else "tertiary"
+        type_camera = "primary" if session.photo_tab == "camera" else "tertiary"
         if st.button("Take a photo", type=type_camera, width="stretch"):
-            st.session_state.photo_tab = "camera"
+            session.photo_tab = "camera"
 
     with t3:
-        type_upload = "primary" if st.session_state.photo_tab == "upload" else "tertiary"
+        type_upload = "primary" if session.photo_tab == "upload" else "tertiary"
         if st.button("Upload photos", type=type_upload, width="stretch"):
-            st.session_state.photo_tab = "upload"
+            session.photo_tab = "upload"
 
     selected_images = []
 
-    if st.session_state.photo_tab == "panoramic":
+    if session.photo_tab == "panoramic":
         st.markdown("### Auditorium multi-shot roll call")
         st.caption("Capture any two or three views. Nexusclass AI scans them together and removes duplicate student matches across overlapping angles.")
         c_left, c_center, c_right = st.columns(3)
@@ -71,7 +67,7 @@ def add_photos_dialog():
             if p_right:
                 selected_images.append(p_right.getvalue())
 
-    elif st.session_state.photo_tab == "camera":
+    elif session.photo_tab == "camera":
         st.markdown("### Take a classroom photo")
         st.caption("Frame the room so student faces are visible, then capture one clear image.")
         camera_key = f"dialog_cam_{batch_id}"
@@ -79,7 +75,7 @@ def add_photos_dialog():
         if cam_photo:
             selected_images.append(cam_photo.getvalue())
 
-    elif st.session_state.photo_tab == "upload":
+    elif session.photo_tab == "upload":
         st.markdown("### Choose classroom photos")
         st.caption("Select one or more JPG or PNG photos. Up to 200 MB per file.")
         upload_key = f"dialog_upload_{batch_id}"
@@ -101,11 +97,10 @@ def add_photos_dialog():
             st.warning("Add or capture at least one photo before clicking Add photos to attendance.")
             return
 
-        st.session_state.setdefault("attendance_images", [])
-        st.session_state.attendance_images.extend(
+        session.photos.extend(
             Image.open(BytesIO(image_bytes)).copy()
             for image_bytes in selected_images
         )
-        st.session_state.photo_dialog_batch_id = uuid4().hex
+        session.scan = None
         st.toast(f"Added {len(selected_images)} photo(s) for attendance.")
         st.rerun()

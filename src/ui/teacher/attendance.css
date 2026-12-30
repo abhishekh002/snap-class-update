@@ -1,10 +1,12 @@
 .stApp .nx-roster {border-radius:16px;overflow:auto;max-height:60vh;background:var(--nx-card);border:1px solid var(--nx-line)}
-.stApp .nx-roster table {font:400 14px/1.5 var(--nx-font);text-align:left;border-collapse:collapse;color:var(--nx-ink);width:100%;margin:0}
-.stApp .nx-roster :is(td,th) {border:0;padding:15px 24px;vertical-align:middle}
+.stApp .nx-roster table {font:400 0.875rem/1.5 var(--nx-font);border-collapse:collapse;color:var(--nx-ink);width:100%;margin:0}
+.stApp .nx-roster :is(td,th) {border:0;text-align:start;vertical-align:top;padding:15px var(--nx-panel-pad);overflow-wrap:break-word}
 .stApp .nx-roster th {position:sticky;top:0;background:var(--nx-inset);color:var(--nx-muted);font-weight:600}
-.stApp .nx-roster td {border-top:1px solid var(--nx-line)}
+.stApp .nx-roster td {border-top:1px solid var(--nx-line);max-inline-size:24rem;overflow-wrap:anywhere}
 .stApp .nx-roster td:nth-child(2) {color:var(--nx-muted);font-variant-numeric:tabular-nums}
 .stApp .nx-roster tbody tr:hover {background:#ffffff06}
-.stApp .nx-roster span {display:inline-block;font-size:13px;font-weight:600;padding:4px 12px;border-radius:20px;background:#ffffff0a;border:1px solid var(--nx-line)}
-.stApp .nx-roster span.absent {color:#ffa794;background:#ff7a661a;border-color:#ff7a6655}
-@media(max-width:680px){.stApp .nx-roster :is(td,th) {padding:12px 9px}.stApp .nx-roster table {font-size:13px}}
+.stApp .nx-roster span {display:inline-block;font-size:0.8125rem;font-weight:600;padding:4px 12px;border-radius:20px;background:#ffffff0a;border:1px solid var(--nx-line)}
+.stApp .nx-roster:focus-visible {outline:3px solid var(--nx-focus);outline-offset:2px}
+.stApp .nx-roster span.present {color:var(--nx-success);background:#48ddb512}
+.stApp .nx-roster span.absent {color:var(--nx-danger);background:#ff7a661a;border-color:#ff7a6655}
+@media(max-width:680px){.stApp .nx-roster :is(td,th) {padding:12px 8px}.stApp .nx-roster table {font-size:0.8125rem}}

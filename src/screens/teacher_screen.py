@@ -16,7 +16,7 @@ from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_ai_chat import open_ai_learning_dialog
 from src.components.dialog_telegram import clear_telegram_link, dashboard_telegram_button
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 import streamlit as st
 from supabase import PostgrestAPIError as APIError
@@ -50,6 +50,7 @@ from src.components.email_intelligence import (
 from src.components.subject_card import Subject_card
 
 from src.components.dialog_share_subject import share_subject_dialog
+from src.components.attendance_state import attendance_for_subject
 from src.components.dialog_add_photo import add_photos_dialog
 from src.components.dialog_attendance_result import attendance_result_dialog
 from src.components.dialog_voice import voice_attendance_dialog
@@ -195,7 +196,7 @@ def teacher_dashboard():
                     open_ai_learning_dialog(audience="teacher")
                 if st.button("Logout", key="teacher_logout", width="stretch"):
                     clear_telegram_link()
-                    for key in ("teacher_data", "current_teacher_tab", "attendance_images"):
+                    for key in ("teacher_data", "current_teacher_tab", "attendance_session"):
                         st.session_state.pop(key, None)
                     st.session_state.teacher_login_type = "login"
                     st.rerun()
@@ -444,9 +445,9 @@ def teacher_tab_take_attendance():
         "Select a subject, upload classroom photos, and run face or voice attendance.",
         "Smart attendance",
     )
-    st.session_state.setdefault("attendance_images", [])
     subjects = get_teacher_subject(teacher_id)
     if not subjects:
+        st.session_state.pop("attendance_session", None)
         st.info("Create a subject before taking attendance.")
         st.button("Manage Subjects", key="start_first_subject", on_click=st.session_state.update,
                   kwargs={"current_teacher_tab": "manage_subjects"})
@@ -456,12 +457,13 @@ def teacher_tab_take_attendance():
         col1, col2 = st.columns(2, vertical_alignment="bottom", gap="medium")
         with col1:
             selected_subject_label = st.selectbox("Subject", options=list(subject_options))
+            selected_subject_id = subject_options[selected_subject_label]
+            session = attendance_for_subject(st.session_state, selected_subject_id)
         with col2:
             st.markdown("**Classroom Photos**")
             if st.button("Add Photos", key="nx_add_photos", width="stretch"):
-                add_photos_dialog()
-    selected_subject_id = subject_options[selected_subject_label]
-    photos = st.session_state.attendance_images
+                add_photos_dialog(session, session.start_scan())
+    photos = session.photos
     with st.container(key="nx_gallery"):
         if photos:
             with st.container(key="nx_photo_grid"):
@@ -483,7 +485,8 @@ def teacher_tab_take_attendance():
             icon=":material/delete:",
             disabled=not has_photos,
         ):
-            st.session_state.attendance_images = []
+            session.photos.clear()
+            session.scan = None
             st.rerun()
 
     with c2:
@@ -495,6 +498,7 @@ def teacher_tab_take_attendance():
             icon=":material/analytics:",
             disabled=not has_photos,
         ):
+            scan = session.start_scan()
             try:
                 enrolled_res = (
                     supabase.table("subject_students")
@@ -531,24 +535,19 @@ def teacher_tab_take_attendance():
                     and node["students"].get("student_id") is not None
                 }
 
-                for image_index, image in enumerate(
-                    st.session_state.attendance_images,
-                    start=1,
-                ):
+                for image_index, image in enumerate(photos, start=1):
                     image_array = np.array(image.convert("RGB"))
                     detected, _, face_count = predict_attendance(
                         image_array,
                         candidate_student_ids=candidate_student_ids,
                     )
-                    for student_id in detected:
-                        detected_sources.setdefault(str(student_id), []).append(
-                            f"Photo {image_index}"
-                        )
-                    recognized_names = [
-                        student_names[str(student_id)]
-                        for student_id in detected
-                        if str(student_id) in student_names
-                    ]
+                    recognized_names = []
+                    for student_id, matched in detected.items():
+                        sid = str(student_id)
+                        if not face_count or not matched or sid not in student_names:
+                            continue
+                        detected_sources.setdefault(sid, []).append(f"Photo {image_index}")
+                        recognized_names.append(student_names[sid])
                     if recognized_names:
                         photo_analysis.append(
                             f"Photo {image_index}: recognized "
@@ -573,38 +572,25 @@ def teacher_tab_take_attendance():
                         f"📐 Panoramic Deduplication: Automatically identified and deduplicated {dedup_count} student(s) appearing across overlapping camera angles."
                     )
 
-                results, attendance_to_log = [], []
-                logged_at = datetime.now(timezone.utc).isoformat()
-
+            if not detected_sources:
+                st.warning("No enrolled faces matched. Retake the photos before saving attendance.")
+                for detail in photo_analysis:
+                    st.write(detail)
+            else:
                 for node in enrolled_students:
                     student = node.get("students")
-                    if not student:
+                    if not student or student.get("student_id") is None:
                         continue
 
                     sources = detected_sources.get(str(student["student_id"]), [])
-                    is_present = bool(sources)
-                    results.append({
+                    scan.rows.append({
                         "Name": student["name"],
                         "ID": student["student_id"],
-                        "Sources": ", ".join(sources) if is_present else "-",
-                        "Status": "✅ Present" if is_present else "❌ Absent",
-                    })
-                    attendance_to_log.append({
-                        "student_id": student["student_id"],
-                        "subject_id": selected_subject_id,
-                        "logged_at": logged_at,
-                        "is_present": is_present,
+                        "Sources": ", ".join(sources) if sources else "-",
+                        "Status": "Present" if sources else "Needs review",
                     })
 
-                if not attendance_to_log:
-                    st.warning("No valid student enrollment records were found.")
-                    return
-
-            attendance_result_dialog(
-                pd.DataFrame(results),
-                attendance_to_log,
-                photo_analysis=photo_analysis,
-            )
+                attendance_result_dialog(session, scan, photo_analysis)
     with c3:
         if st.button(
             "Voice Attendance",
@@ -612,7 +598,7 @@ def teacher_tab_take_attendance():
             width="stretch",
             icon=":material/mic:",
         ):
-            voice_attendance_dialog(selected_subject_id)
+            voice_attendance_dialog(session, session.start_scan())
 
 
 
@@ -979,6 +965,7 @@ def _teacher_form(*, register):
                     if st.button("Login", type="primary", width="stretch"):
                         teacher = teacher_login(email, password)
                         if teacher:
+                            state.pop("attendance_session", None)
                             state.teacher_data = teacher
                             st.rerun()
                         st.error("Invalid email or password.")

@@ -108,16 +108,23 @@ def process_bulk_audio(audio_bytes, candidates_dict, threshold=0.65):
             sr=16000,
             mono=True,
         )
+        if not np.any(audio) or not np.isfinite(audio).all():
+            raise ValueError("No usable speech detected. Please record the class again.")
         segments = librosa.effects.split(audio, top_db=30)
 
         identify_results = {}
-        encoder = load_voice_encoder()
+        encoder = None
 
         for start, end in segments:
             if end - start < sample_rate * 0.5:
                 continue
 
             wav = preprocess_wav(audio[start:end])
+            # Silence removal can leave an empty clip that the encoder would pad.
+            if not np.any(wav) or not np.isfinite(wav).all():
+                continue
+            if encoder is None:
+                encoder = load_voice_encoder()
             embedding = encoder.embed_utterance(wav)
             student_id, score = identify_speaker(
                 embedding,
@@ -131,6 +138,10 @@ def process_bulk_audio(audio_bytes, candidates_dict, threshold=0.65):
             ):
                 identify_results[student_id] = score
 
+        if encoder is None:
+            raise ValueError("No usable speech detected. Please record the class again.")
         return identify_results
+    except ValueError:
+        raise
     except Exception as error:
         raise RuntimeError(f"Bulk audio processing failed: {error}") from error

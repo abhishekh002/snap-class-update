@@ -39,6 +39,10 @@ def main():
         st.session_state["teacher_login_type"] = "login"
         st.session_state["teacher_data"] = None
 
+    attendance = st.session_state.get("attendance_session")
+    if attendance is not None and not attendance.belongs_to_login(st.session_state):
+        st.session_state.pop("attendance_session", None)
+
     # Keep the entry screen independent of the AI, database and recognition clients.
     if st.session_state.get("smartclass_page") == "ai":
         from src.components.dialog_ai_chat import ai_chat_screen
