@@ -12,8 +12,8 @@
 .stApp :is(.st-key-nx_face_actions,.st-key-nx_voice_actions) .stButton button {min-height:36px;padding:8px 16px}
 .stApp .st-key-nx_learning_tabs {gap:8px}
 .stApp .st-key-nx_learning_tabs .stButton button {border-radius:12px;min-height:38px;padding:8px 16px;color:var(--nx-muted);background:var(--nx-card)}
-.stApp .st-key-nx_learning_tabs .stButton button[kind="primary"] {border:1px solid var(--nx-violet);background:#9b7bff26;color:var(--nx-ink)}
+.stApp .st-key-nx_learning_tabs .stButton button[kind="primary"] {border:1px solid var(--nx-link);background:var(--nx-selected);color:var(--nx-on-selected)}
 .stApp [class*="st-key-student_assessment_"]>[data-testid="stLayoutWrapper"] {flex:1;min-width:min(240px,100%)}
-.stApp .st-key-nx_settings_account .stButton button {color:#ffa794;border-color:#ff7a6680}
+.stApp .st-key-nx_settings_account .stButton button {color:var(--nx-danger);border-color:#ffabac80}
 @media(max-width:960px){.stApp .nx-profile.nx-student{flex-direction:row;align-items:center}}
 @media(max-width:550px){.stApp .nx-field-row{grid-template-columns:1fr;gap:12px}.stApp .st-key-nx_face_actions {gap:8px}.st-key-nx_face_actions>[data-testid="stElementContainer"]:first-child {flex-basis:100%}}

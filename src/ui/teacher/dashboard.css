@@ -9,7 +9,7 @@
 @media(max-width:760px){.stApp .st-key-nx_photo_grid {grid-template-columns:1fr}}
 .st-key-nx_attendance_inputs [data-testid="stColumn"] [data-testid="stVerticalBlock"] {gap:8px}
 .stApp .nx-gallery-empty {display:grid;justify-items:center;gap:8px;background:var(--nx-inset);color:var(--nx-muted);border:1px dashed #ffffff35;border-radius:14px;padding:42px 16px;text-align:center;font-size:0.875rem}
-.nx-gallery-empty svg {color:var(--nx-coral)}
+.nx-gallery-empty svg {color:var(--nx-action)}
 .nx-gallery-empty strong {color:var(--nx-ink);font-size:1rem}
-.st-key-nx_gallery img {border-radius:var(--nx-media-radius);max-height:280px;object-fit:contain;background:#0a0d20}
+.st-key-nx_gallery img {border-radius:var(--nx-media-radius);max-height:280px;object-fit:contain;background:var(--nx-bg)}
 @media(max-width:760px){.stApp :is(.st-key-nx_attendance_inputs,.st-key-nx_gallery) {padding:16px}}

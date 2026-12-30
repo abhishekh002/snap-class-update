@@ -4,18 +4,17 @@
 .stApp .nx-register-heading h1 {font-size:1.625rem}
 .stApp .nx-register-heading p {font-size:0.875rem}
 .nx-steps {display:flex;gap:8px;flex-wrap:wrap}
-.nx-steps span {display:flex;align-items:center;gap:8px;padding-block:4px;padding-inline:8px 12px;border-radius:30px;background:#10132b;font:600 0.75rem var(--nx-font);color:var(--nx-ink);border:1px solid var(--nx-line)}
-.nx-steps b {display:grid;flex:none;place-items:center;width:23px;height:23px;border-radius:50%;background:#ff7a6622;color:var(--nx-coral)}
-.nx-steps span:nth-child(2) b {background:#9b7bff22;color:#c5b3ff}
-.nx-steps span:last-child b {background:#ffc15a22;color:var(--nx-amber)}
+.nx-steps span {display:flex;align-items:center;gap:8px;padding-block:4px;padding-inline:8px 12px;border-radius:30px;background:var(--nx-inset);font:600 0.75rem var(--nx-font);color:var(--nx-ink);border:1px solid var(--nx-line)}
+.nx-steps b {display:grid;flex:none;place-items:center;width:23px;height:23px;border-radius:50%;background:var(--nx-blue-tint);color:var(--nx-action)}
+.nx-steps span:is(:nth-child(2),:last-child) b {color:var(--nx-link)}
 .stApp .st-key-nx_register_grid {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px;align-items:start}
 .st-key-nx_register_grid>[data-testid="stLayoutWrapper"]{min-width:0}
 .stApp :is(.st-key-nx_register_photo,.st-key-nx_register_fields,.st-key-student_voice_enrollment) {padding:24px;border-radius:20px;border:1px solid var(--nx-line);background:var(--nx-inset);gap:16px}
 .stApp .st-key-nx_register_photo {padding:16px}
 .nx-voice-label {display:flex;flex-wrap:wrap;align-items:center;gap:12px;font:600 0.9375rem var(--nx-font)}
-.nx-voice-label span {font-size:0.75rem;border-radius:20px;background:#ffc15a1a;color:var(--nx-amber);padding:4px 8px}
+.nx-voice-label span {font-size:0.75rem;border-radius:20px;background:var(--nx-blue-tint);color:var(--nx-link);padding:4px 8px}
 .stApp .st-key-nx_register_photo img {width:100%;aspect-ratio:var(--nx-photo-ratio);object-fit:contain;border-radius:var(--nx-media-radius);background:var(--nx-bg)}
-.nx-reg-tips strong {color:var(--nx-coral)}
+.nx-reg-tips strong {color:var(--nx-action)}
 .stApp .nx-reg-tips ul {margin:8px 0 0;padding-inline:1.35em 0}
 .stApp .nx-reg-tips li {color:var(--nx-muted);font-size:0.875rem}
 .stApp .st-key-student_voice_enrollment {background:transparent;border:0;border-block-start:1px solid var(--nx-line);border-radius:0;padding:16px 0 0;gap:8px}

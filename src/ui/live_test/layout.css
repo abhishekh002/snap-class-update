@@ -5,7 +5,7 @@
     width: 100% !important;
     height: 100dvh !important;
     z-index: 1000000 !important;
-    background: #fff;
+    background: var(--nx-bg, #030407);
     overflow: hidden;
 }
 .st-key-examspace_room iframe {

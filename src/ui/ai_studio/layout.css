@@ -39,7 +39,7 @@
     color:var(--nx-ink); border:1px solid var(--nx-line); border-radius:12px;
     background:var(--nx-inset); text-align:start; justify-content:flex-start; padding:8px 12px;
 }
-.st-key-studio_menu .stButton button:hover { background:#2a2d52; color:white; }
+.st-key-studio_menu .stButton button:hover { background:var(--nx-blue-tint); color:white; }
 .st-key-studio_menu [data-testid="stCaptionContainer"] p { color:var(--nx-muted); margin:8px 0 4px; }
 
 .stApp .st-key-studio_modes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
@@ -68,7 +68,7 @@
 .stApp .st-key-studio_main { padding:24px; gap:24px; }
 .stApp .st-key-studio_chat { gap:16px; min-height:360px; }
 .st-key-studio_main>[data-testid="stLayoutWrapper"]:has(>.st-key-studio_chat) {
-    min-width:0; border:0; padding:0; scrollbar-color:#3e4264 transparent; scrollbar-width:thin;
+    min-width:0; border:0; padding:0; scrollbar-color:var(--nx-control) transparent; scrollbar-width:thin;
 }
 .nx-example-badge {
     display:inline-flex; padding:4px 12px; background:var(--studio-inset); border-radius:999px;
@@ -79,8 +79,8 @@
     width:fit-content; min-width:0; max-width:88%; text-align:start; color:var(--nx-ink); padding:16px 16px;
     border:1px solid var(--nx-line); border-radius:16px; gap:8px; overflow-wrap:anywhere;
 }
-.stApp .st-key-studio_chat [class*="st-key-studio_ask_"] { margin-inline-start:auto; background:#2a2d52; }
-.stApp .st-key-studio_chat [class*="st-key-studio_answer_"] { border-inline-start:3px solid var(--nx-violet); }
+.stApp .st-key-studio_chat [class*="st-key-studio_ask_"] { margin-inline-start:auto; background:var(--nx-blue-tint); }
+.stApp .st-key-studio_chat [class*="st-key-studio_answer_"] { border-inline-start:3px solid var(--nx-blue); }
 .nx-msg-meta { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; color:var(--nx-muted); font:400 0.75rem/1.45 var(--nx-font); }
 .nx-msg-role { font-weight:700; text-transform:uppercase; letter-spacing:.03em; }
 [class*="st-key-studio_answer_"] .nx-msg-role { color:var(--studio-violet); }
@@ -119,7 +119,7 @@
 }
 .st-key-studio_composer textarea::placeholder { color:var(--nx-muted); white-space:nowrap; text-overflow:ellipsis; }
 .st-key-studio_composer div:has(>textarea[data-testid="stChatInputTextArea"]):focus-within {
-    outline:3px solid var(--nx-amber); outline-offset:2px;
+    outline:3px solid var(--nx-lime); outline-offset:2px;
 }
 .st-key-studio_composer button[data-testid="stChatInputSubmitButton"] {
     min-height:46px; height:auto; min-width:80px; padding:12px 24px; border:0; border-radius:99px;
@@ -140,7 +140,7 @@
     position:relative; display:flex; align-items:center; cursor:pointer; padding:16px;
     border:1px dashed var(--studio-hover); border-radius:12px; background:var(--studio-inset);
 }
-.st-key-studio_sources [data-testid="stFileUploaderDropzone"]:is(:hover,:focus-within) { outline:2px solid var(--nx-amber); outline-offset:2px; }
+.st-key-studio_sources [data-testid="stFileUploaderDropzone"]:is(:hover,:focus-within) { outline:2px solid var(--nx-lime); outline-offset:2px; }
 .st-key-studio_sources [data-testid="stFileUploaderDropzone"]>span:has(button) {
     position:absolute; inset:0; width:100%; height:100%; z-index:1;
 }
@@ -161,8 +161,8 @@
 .nx-upload-file-name { font:600 0.8125rem/1.45 var(--nx-font); text-align:start; overflow-wrap:anywhere; }
 .stApp .st-key-studio_attachment .stButton button { min-height:30px; padding:4px 12px; color:var(--nx-muted); }
 .stApp .st-key-studio_attachment .stButton button p { font-size:0.75rem; }
-.stApp .st-key-studio_card_text { padding:16px; border-top:2px solid var(--nx-amber); overflow-wrap:anywhere; }
-.nx-flashcard-label { font:700 0.6875rem/1.4 var(--nx-font); letter-spacing:.05em; text-transform:uppercase; color:var(--nx-amber); }
+.stApp .st-key-studio_card_text { padding:16px; border-top:2px solid var(--nx-lime); overflow-wrap:anywhere; }
+.nx-flashcard-label { font:700 0.6875rem/1.4 var(--nx-font); letter-spacing:.05em; text-transform:uppercase; color:var(--nx-lime); }
 .stApp .st-key-studio_card_text p { color:var(--nx-ink); font-size:0.875rem; margin:0; line-height:1.5; }
 .stApp .st-key-studio_card_answer { border-top:1px solid var(--nx-line); padding-top:12px; }
 .stApp .st-key-studio_card_answer p { color:var(--nx-muted); }

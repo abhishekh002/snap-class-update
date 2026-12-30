@@ -15,19 +15,19 @@
 .st-key-home_video video {display:block;aspect-ratio:16/9;width:100%;object-fit:contain;border-radius:16px;background:var(--nx-bg)}
 .st-key-home_overview {gap:var(--nx-space-4)}
 .st-key-home_overview>[data-testid="stLayoutWrapper"] {flex:1;display:flex}
-.st-key-home_overview .st-key-home_learning_hub {padding:24px;justify-content:space-between;--nx-highlight:#9b7bff80}
+.st-key-home_overview .st-key-home_learning_hub {padding:24px;justify-content:space-between;
+  background:var(--nx-blue);--nx-highlight:var(--nx-link);--nx-muted:var(--nx-on-selected);
+  --nx-ink:var(--nx-on-selected);--nx-control:#bfd6ff}
 .stApp .nx-hero-copy {padding-block-start:4px}
 .stApp .nx-hero-copy h1 {line-height:1.08;font-size:clamp(1.75rem,2.5vw,2.35rem);font-weight:700}
 .stApp .nx-hero-copy p {margin:8px 0 0;color:var(--nx-muted)}
-.nx-learning-badge {display:inline-block;font:600 0.71875rem/1.2 var(--nx-font);padding:4px 12px;border:1px solid #9b7bff73;background:#9b7bff24;letter-spacing:.065em;text-transform:uppercase;border-radius:99px;color:var(--nx-ink)}
+.nx-learning-badge {display:inline-block;font:600 0.71875rem/1.2 var(--nx-font);padding:4px 12px;border:1px solid #ffffff45;background:#03040738;letter-spacing:.065em;text-transform:uppercase;border-radius:99px;color:var(--nx-ink)}
 .stApp .nx-learn h2,.stApp .nx-portal h2 {font-size:1.25rem;font-weight:700;letter-spacing:-.025em;line-height:1.23;margin:12px 0 8px}
 .stApp :is(.nx-learn,.nx-portal) p {margin:0;color:var(--nx-muted);font-size:0.9375rem;line-height:1.5}
-.st-key-home_student {--nx-highlight:#ff7a6680;--role:#ff7a66}
-.st-key-home_teacher {--nx-highlight:#9b7bff80;--role:#9b7bff}
-.st-key-home_exams {--nx-highlight:#ffc15a80;--role:#ffc15a}
-.nx-portal .nx-icon {color:var(--role);background:color-mix(in srgb,var(--role) 12%,transparent);display:grid;place-items:center;width:48px;height:48px;border-radius:var(--nx-media-radius);border:1px solid var(--nx-line);margin-bottom:16px}
+:is(.st-key-home_student,.st-key-home_teacher,.st-key-home_exams) {--nx-highlight:var(--nx-blue)}
+.nx-portal .nx-icon {color:var(--nx-on-selected);background:var(--nx-blue);display:grid;place-items:center;width:48px;height:48px;border-radius:var(--nx-media-radius);border:1px solid var(--nx-line);margin-bottom:16px}
 .stApp .st-key-nx_home .stButton button {padding:12px 24px;min-height:var(--nx-target);white-space:normal}
-.stApp .st-key-nx_home .stButton button[kind="secondary"] {border-color:var(--nx-violet)}
+.stApp .st-key-nx_home .stButton button[kind="secondary"] {border-color:var(--nx-control)}
 .stApp .st-key-nx_home .stButton button[kind="secondary"] p {font-weight:500}
 .stApp .st-key-nx_home .stButton button:hover {transform:translateY(-1px)}
 .stApp :is(.st-key-home_exam_actions,.st-key-home_tutorial_action) {gap:12px;align-items:center}
