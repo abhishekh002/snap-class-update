@@ -1,7 +1,6 @@
 .stApp [data-testid="stMainBlockContainer"]:has(.st-key-nx_auth){max-width:1166px}
 .stApp .st-key-nx_auth {gap:32px;min-height:calc(100svh - 136px);justify-content:flex-start}
 .stApp .st-key-nx_auth .st-key-nx_bar {box-shadow:none;background:none;border:0;border-bottom:1px solid var(--nx-line);padding:0 0 16px;border-radius:0}
-.stApp .st-key-nx_auth .nx-symbol {background:var(--nx-action);color:var(--nx-on-action)}
 .stApp .st-key-nx_auth .st-key-nx_bar button {border-color:var(--nx-control)}
 .stApp .st-key-nx_auth_grid {display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:32px;align-items:start}
 .st-key-nx_auth_grid>[data-testid="stLayoutWrapper"] {min-width:0}

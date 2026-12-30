@@ -41,8 +41,8 @@ button:disabled {cursor:not-allowed;opacity:.65}
 #grid button:focus-visible {outline-offset:-3px}
 #grid .current:focus-visible {outline-color:white}
 button:focus-visible,textarea:focus-visible,.choice:has(input:focus-visible) {outline:3px solid var(--focus);outline-offset:2px}
-button.primary {background:var(--action);border-color:transparent;color:var(--night)}
-button.primary:hover:not(:disabled) {background:#e1ff68;border-color:transparent}
+button.primary,#submit {background:var(--action);border-color:transparent;color:var(--night)}
+button.primary:hover:not(:disabled),#submit:hover:not(:disabled) {background:#e1ff68;border-color:transparent}
 .card,dialog {border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 3px 8px #0003}
 .eyebrow {font-weight:700;font-size:0.8125rem;color:var(--link);letter-spacing:.02em}
 .pill {display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;font-size:0.8125rem;font-weight:550}
@@ -74,8 +74,6 @@ button.primary:hover:not(:disabled) {background:#e1ff68;border-color:transparent
 .clock svg {color:var(--link);width:21px;height:21px}
 .clock.urgent::before {content:"!";font-weight:800}
 .clock.urgent,.clock.urgent svg {color:#ff9a86}
-#submit {background:var(--action);color:var(--night);border-color:transparent}
-#submit:hover:not(:disabled) {background:#e1ff68}
 #warning,#save-failed {background:var(--cream);color:var(--amber);padding:12px 16px;font-size:0.875rem;text-align:start;font-weight:600;overflow-wrap:anywhere}
 #save-failed {background:#411a22;color:var(--danger)}
 #retry-save {margin-inline-start:12px;min-height:34px;padding:4px 12px}
@@ -137,8 +135,7 @@ progress::-moz-progress-bar {background:var(--green)}
 #grid .done {background:var(--mint);color:var(--green);border-color:var(--green)}
 #grid button.done::before,.legend .done {content:"";position:absolute;inset-inline-start:5px;bottom:5px;width:5px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);border-radius:0}
 #grid button.current {font-weight:800;text-decoration:underline;text-underline-offset:.15em}
-#grid .done.current {background:var(--blue);color:var(--on-blue);border-color:var(--link)}
-.current {background:var(--blue);color:var(--on-blue);border-color:var(--link)}
+#grid .done.current,.current {background:var(--blue);color:var(--on-blue);border-color:var(--link)}
 #grid button:is(.current,.done):hover {background:var(--tint);color:var(--link)}
 #grid .flagged::after,.legend .flagged {border-radius:50%;background:var(--amber)}
 #grid .flagged::after {content:"";position:absolute;top:3px;inset-inline-end:3px;width:7px;height:7px;box-shadow:0 0 0 1px white}

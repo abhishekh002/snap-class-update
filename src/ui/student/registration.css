@@ -6,8 +6,7 @@
 .nx-steps {display:flex;gap:8px;flex-wrap:wrap}
 .nx-steps span {display:flex;align-items:center;gap:8px;padding-block:4px;padding-inline:8px 12px;border-radius:30px;background:var(--nx-inset);font:600 0.75rem var(--nx-font);color:var(--nx-ink);border:1px solid var(--nx-line)}
 .nx-steps b {display:grid;flex:none;place-items:center;width:23px;height:23px;border-radius:50%;background:var(--nx-blue-tint);color:var(--nx-action)}
-.nx-steps span:nth-child(2) b {background:var(--nx-blue-tint);color:var(--nx-link)}
-.nx-steps span:last-child b {background:var(--nx-blue-tint);color:var(--nx-link)}
+.nx-steps span:is(:nth-child(2),:last-child) b {color:var(--nx-link)}
 .stApp .st-key-nx_register_grid {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px;align-items:start}
 .st-key-nx_register_grid>[data-testid="stLayoutWrapper"]{min-width:0}
 .stApp :is(.st-key-nx_register_photo,.st-key-nx_register_fields,.st-key-student_voice_enrollment) {padding:24px;border-radius:20px;border:1px solid var(--nx-line);background:var(--nx-inset);gap:16px}

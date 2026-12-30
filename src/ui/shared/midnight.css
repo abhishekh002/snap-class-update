@@ -9,7 +9,7 @@
   --nx-focus:var(--nx-lime); --nx-link:#a5c8ff;
   --nx-shadow:0 20px 44px -12px #0008,inset 0 1px #ffffff08;
   --nx-hover-shadow:0 28px 56px -12px #0009,inset 0 1px #ffffff0d;
-  --nx-success:#8ee8c8; --nx-warning:#ffcf77; --nx-danger:#ffabac; --nx-info:#a6d9ff;
+  --nx-success:#8ee8c8; --nx-warning:#ffcf77; --nx-danger:#ffabac;
   --nx-space-1:4px; --nx-space-2:8px; --nx-space-3:12px;
   --nx-space-4:16px; --nx-space-6:24px; --nx-space-8:32px;
   --nx-panel-pad:var(--nx-space-6); --nx-media-radius:12px; --nx-photo-ratio:4/3;
@@ -109,7 +109,7 @@
 :is(.stApp,[data-testid="stDialog"]) [data-testid="stExpander"] details {background:var(--nx-inset);border-color:var(--nx-line);color:var(--nx-ink);border-radius:13px}
 .stApp [data-testid="stExpander"] summary:hover {color:white;background:#ffffff0d}
 .stApp .nx-brand {display:flex;gap:12px;align-items:center;font:700 1rem var(--nx-title);letter-spacing:-.02em;color:var(--nx-ink)}
-.nx-symbol {display:inline-grid;place-items:center;flex:none;width:34px;height:34px;background:var(--nx-action);color:var(--nx-bg);border-radius:10px}
+.nx-symbol {display:inline-grid;place-items:center;flex:none;width:34px;height:34px;background:var(--nx-action);color:var(--nx-on-action);border-radius:10px}
 .nx-symbol svg {width:19px;height:19px}
 .stApp .st-key-nx_bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block-end:var(--nx-space-4);border-bottom:1px solid var(--nx-line)}
 .stApp .st-key-nx_bar>[data-testid="stElementContainer"] {min-inline-size:0;max-inline-size:100%}
