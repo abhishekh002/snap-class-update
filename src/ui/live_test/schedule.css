@@ -5,10 +5,10 @@
 .nx-session,.nx-test-rules {text-align:start;overflow-wrap:anywhere}
 .nx-session-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .nx-session-heading>div {flex:1;min-width:min(100%,160px)}
-.nx-course-label {display:block;color:#c5b6ff;font-size:0.8125rem;font-weight:600;margin-bottom:4px}
+.nx-course-label {display:block;color:var(--nx-link);font-size:0.8125rem;font-weight:600;margin-bottom:4px}
 .nx-test-status {font-size:0.75rem;font-weight:600;padding:4px 12px;border-radius:20px;background:#ffffff0d;color:#d2d6ec}
 .nx-test-status[data-phase="open"],.nx-test-status[data-phase="in_progress"],.nx-test-status[data-phase="released"] {background:#48ddb51a;color:var(--nx-success)}
-.nx-test-status[data-phase="upcoming"] {background:#9b7bff24;color:#d1c3ff}
+.nx-test-status[data-phase="upcoming"] {background:var(--nx-blue-tint);color:var(--nx-link)}
 .nx-test-status[data-phase="cancelled"],.nx-test-status[data-phase="expired"] {background:#ff7a661a;color:var(--nx-danger)}
 .stApp .nx-test-topics {color:var(--nx-muted);font-size:0.875rem;margin:8px 0 0}
 .stApp .nx-session .nx-test-times {display:grid;grid-template-columns:minmax(0,1fr) minmax(5.75rem,.55fr) minmax(0,1fr);background:var(--nx-inset);border-radius:12px;margin:16px 0 0;padding:16px 0}
@@ -19,7 +19,7 @@
 .stApp .nx-test-rules h4 {font-size:0.9375rem}
 .stApp .nx-test-rules ul {margin:8px 0 0;padding-inline:1.35em 0}
 .stApp .nx-test-rules li {font-size:0.875rem;color:#c9cce2;line-height:1.5;margin-top:4px}
-.nx-test-rules li::marker {color:var(--nx-coral)}
+.nx-test-rules li::marker {color:var(--nx-action)}
 .stApp [class*="st-key-nx_live_start_"] {border-top:1px solid var(--nx-line);padding-top:16px;gap:12px;justify-content:space-between}
 .stApp [class*="st-key-nx_live_start_"] [data-testid="stCheckbox"] p {font-size:0.875rem;color:var(--nx-ink);font-weight:500}
 .stApp .st-key-nx_test_toolbar {justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--nx-line)}
@@ -30,7 +30,7 @@
   background:var(--nx-inset);color:var(--nx-ink);border-color:var(--nx-line)
 }
 .stApp :is(.st-key-teacher_exam_schedule,.st-key-student_exam_schedule) [data-testid="stExpander"] summary:is(:hover,:focus-visible) {
-  background:#25294a;color:white
+  background:var(--nx-blue-tint);color:white
 }
 @media(max-width:690px) {
   .stApp .nx-session .nx-test-times {grid-template-columns:minmax(0,1fr);gap:12px;padding:12px}

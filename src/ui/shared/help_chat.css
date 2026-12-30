@@ -8,9 +8,9 @@
     inset-inline-end:var(--safe-side);
     bottom:var(--bottom);
     z-index:1000;
-    color-scheme:light;
+    color-scheme:dark;
     text-align:start;overflow-wrap:anywhere;
-    color:#0a0a0c;
+    color:var(--nx-ink,#f7f9ff);
     font:400 0.9375rem/1.48 Geist,"Segoe UI",sans-serif;
     letter-spacing:normal;
 }
@@ -18,17 +18,17 @@ button,input {font:inherit}
 button {
     display:grid;
     place-items:center;
-    color:white;
-    background:#0a0a0c;
+    color:var(--nx-bg,#030407);
+    background:var(--nx-action,#D4FF24);
     border:0;
     padding:0;
     cursor:pointer;
     font-weight:650;
 }
 button:enabled:active {box-shadow:inset 0 0 0 2px currentColor}
-button:hover {background:#29292f}
+button:hover {background:var(--nx-action-hover,#e1ff68)}
 button:disabled {cursor:wait;opacity:.64}
-:focus-visible {outline:3px solid #6741ca;outline-offset:2px}
+:focus-visible {outline:3px solid var(--nx-focus,#D4FF24);outline-offset:2px}
 svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .launcher {
     width:var(--size);
@@ -45,8 +45,8 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
     bottom:calc(100% + 13px);
     width:min(400px,100vw - 2 * var(--safe-side));
     max-height:calc(100dvh - var(--nx-foot-height,0px) - var(--bottom) - var(--size) - 24px - env(safe-area-inset-top,0px));
-    background:white;
-    border:1px solid #d4d4db;
+    background:var(--nx-card,#10141c);
+    border:1px solid var(--nx-line,#2b3342);
     border-radius:18px;
     overflow:auto;
     box-shadow:0 14px 50px #0003;
@@ -58,20 +58,20 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
 .telegram {
     display:flex;align-items:center;gap:4px;
     padding:8px 12px;border-radius:10px;
-    color:#075985;background:#e6f5ff;font-size:0.8125rem;
+    color:white;background:var(--nx-blue,#1558C9);font-size:0.8125rem;
 }
 .telegram svg {width:16px;height:16px}
-.telegram:hover {background:#d1edff}
-.close {flex:none;width:44px;height:44px;background:transparent;color:#51515d;border-radius:50%}
-.close:hover {background:#f2f2f5}
+.telegram:hover {background:#10489f}
+.close {flex:none;width:44px;height:44px;background:transparent;color:var(--nx-muted,#b8c2d3);border-radius:50%}
+.close:hover {background:var(--nx-blue-tint,#14284c)}
 .messages {
     padding:16px 16px;
     overflow:auto;
     min-block-size:4em;
     overscroll-behavior:contain;
     max-height: min(390px,52dvh);
-    background:#f4f4f5;
-    border-block:1px solid #e4e4e7;
+    background:var(--nx-inset,#090c12);
+    border-block:1px solid var(--nx-line,#2b3342);
 }
 .messages:focus-visible {outline-offset:-3px}
 .answer,.question {
@@ -82,13 +82,13 @@ svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-
     overflow-wrap:anywhere;
     white-space:pre-wrap;
 }
-.answer {background:#fff;border-inline-start:3px solid #0a0a0c}
-.question {margin-inline-start:auto;background:#0a0a0c;color:#fff}
+.answer {background:var(--nx-card,#10141c);border-inline-start:3px solid var(--nx-lime,#D4FF24)}
+.question {margin-inline-start:auto;background:var(--nx-blue,#1558C9);color:#fff}
 .history>* {margin-top:12px}
-.answer small {display:block;margin-bottom:8px;font-size:0.75rem;color:#63636d}
+.answer small {display:block;margin-bottom:8px;font-size:0.75rem;color:var(--nx-muted,#b8c2d3)}
 .retry {margin-top:12px;padding:8px 12px;border-radius:10px;font-size:0.875rem}
 .answer a {
-    display:block;margin-top:8px;color:#31316d;font-weight:600;
+    display:block;margin-top:8px;color:var(--nx-link,#a5c8ff);font-weight:600;
     background:none;text-decoration:underline;text-underline-offset:3px;
 }
 form {padding:16px}
@@ -97,12 +97,12 @@ input {
     min-width:0;
     min-height:44px;text-align:start;
     padding:0 12px;
-    background:#f4f4f5;
-    color:#0a0a0c;
-    border:1px solid #83838d;
+    background:var(--nx-inset,#090c12);
+    color:var(--nx-ink,#f7f9ff);
+    border:1px solid var(--nx-control,#76859e);
     border-radius:12px;
 }
-input::placeholder {color:#62626c;opacity:1}
+input::placeholder {color:var(--nx-muted,#b8c2d3);opacity:1}
 form button {min-height:44px;border-radius:13px;padding:0 16px;font-size:1rem}
 @media (max-width:640px), (max-height:460px) {
     .corner {--edge:12px;--size:50px}

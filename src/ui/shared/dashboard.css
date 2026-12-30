@@ -9,13 +9,14 @@
 .stApp .nx-profile strong {display:block;font:700 1rem/1.3 var(--nx-title)}
 .stApp .nx-profile small {display:block;margin-top:4px;font-size:0.8125rem;color:var(--nx-muted)}
 .stApp .st-key-nx_rail .st-key-nx_telegram_alerts button {
-  background:#15375a;border:1px solid #357cb0;color:#d5efff;border-radius:12px;min-height:44px;padding:8px 12px
+  background:var(--nx-blue-tint);border:1px solid var(--nx-control);color:var(--nx-ink);border-radius:12px;min-height:44px;padding:8px 12px
 }
-.stApp .st-key-nx_rail .st-key-nx_telegram_alerts button:hover {background:#1b4d78;border-color:#74c8ff;color:white}
-.stApp .st-key-nx_telegram_alerts [data-testid="stIconMaterial"] {color:#76cfff;transform:rotate(-30deg)}
+.stApp .st-key-nx_rail .st-key-nx_telegram_alerts button:hover {background:var(--nx-blue);border-color:var(--nx-link);color:white}
+.stApp .st-key-nx_telegram_alerts [data-testid="stIconMaterial"] {color:currentColor;transform:rotate(-30deg)}
 .stApp .st-key-nx_navigation {gap:8px}
 .stApp .st-key-nx_navigation .stButton button {border-radius:12px;padding:10px var(--nav-pad);justify-content:flex-start;text-align:start;min-height:40px}
 .stApp .st-key-nx_navigation .stButton button[kind="tertiary"] {color:var(--nx-muted)}
+.stApp .st-key-nx_navigation .stButton button[kind="primary"] {background:var(--nx-selected);color:var(--nx-on-selected)}
 .stApp .st-key-nx_navigation .stButton button[kind="primary"] p {text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:2px}
 .stApp .st-key-nx_navigation .stButton button[kind="tertiary"]:hover {background:#ffffff0a;color:var(--nx-ink)}
 .stApp .st-key-nx_navigation .stButton button>div {justify-content:flex-start;width:100%}

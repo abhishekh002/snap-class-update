@@ -1,6 +1,6 @@
 button {
     min-height: 2.65rem; padding: 8px 16px; border-radius: 24px;
-    border: 1px solid #ffffff22; background: #131630; color: #b4b8d6;
+    border: 1px solid #ffffff22; background: #090c12; color: #b8c2d3;
     font: 600 .94rem Geist, "Segoe UI", sans-serif; cursor: not-allowed;
 }
 span { display: inline-block; font-variant-numeric: tabular-nums; }

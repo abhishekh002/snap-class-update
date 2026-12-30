@@ -2,24 +2,24 @@
 button {
     display:inline-flex; align-items:center; justify-content:center; gap:8px;
     min-height:40px; padding:0 16px; border:0; border-radius:999px;
-    background:#385844; color:white; font:600 0.9375rem "Segoe UI",sans-serif;
+    background:#1558C9; color:white; font:600 0.9375rem "Segoe UI",sans-serif;
     cursor:pointer;
 }
 button:enabled:active {box-shadow:inset 0 0 0 2px currentColor}
-button:hover { background:#294a36; }
-button:focus-visible { outline:3px solid #818cf8; outline-offset:-3px; }
+button:hover { background:#10489f; }
+button:focus-visible { outline:3px solid #D4FF24; outline-offset:-3px; }
 button:disabled { cursor:default; opacity:.7; }
 button.studio {
     min-height:36px; box-sizing:border-box; width:100%; padding:0 6px; font:600 0.8125rem Geist,"Segoe UI",sans-serif;
-    background:#1a1d3a; color:#dfd4ff; border:1px solid #ffffff26;
+    background:#10141c; color:#f7f9ff; border:1px solid #ffffff26;
 }
-button.studio:hover { background:#29264c; border-color:#9b7bff; }
-button.studio:focus-visible { outline-color:#ffc15a; }
+button.studio:hover { background:#14284c; border-color:#a5c8ff; }
+button.studio:focus-visible { outline-color:#D4FF24; }
 button.studio:before {
     content:""; width:17px; height:17px;
-    background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b49bff' stroke-width='1.8'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E");
+    background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4ff24' stroke-width='1.8'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E");
 }
-button.studio[aria-pressed=true]:before { background:#b49bff; width:10px; height:10px; }
+button.studio[aria-pressed=true]:before { background:#d4ff24; width:10px; height:10px; }
 button[data-error] { background:#ffedd5; color:#7c2d12; }
 button.studio[data-error]:before { display:none; }
 span { font:0.875rem "Segoe UI",sans-serif; }
