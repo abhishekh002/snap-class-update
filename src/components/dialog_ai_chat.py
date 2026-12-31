@@ -1,22 +1,33 @@
 import logging
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from textwrap import shorten
 
 import streamlit as st
 from google.genai.errors import APIError
 
+from src.ai import studio_mcp
 from src.ai.agent import ask_snapclass_ai
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_telegram import telegram_alerts_dialog
+from src.components.studio_session import StudioSession
 from src.components.tts_player import render_tts_player
 from src.ai.studio import (
     EXAMPLE, FILE_TYPES, MAX_UPLOAD_MB, MODES, sample_card, source_from_file,
     split_reply, studio_prompt,
 )
 from src.database.notes_db import get_note_download, get_notes_for_student, get_notes_for_teacher
-from src.ui import UI_DIR, midnight, render_html, show_html
+from src.ui import UI_DIR, midnight, read_asset, render_html, show_html
 
 logger = logging.getLogger(__name__)
+
+_CONTROLS = st.components.v2.component(
+    "snapclass_studio_controls", js=read_asset("ai_studio/controls.js"), isolate_styles=False,
+)
+
+
+def _controls(kind, key, **data):
+    return _CONTROLS(
+        key=key, height="content", data={"kind": kind, **data}, on_action_change=lambda: None,
+    ).action or {}
 
 
 def _request_ai_response(
@@ -33,23 +44,25 @@ def _request_ai_response(
             image_mime_type=image_mime_type,
         )
     except RuntimeError:
-        st.error("AI Studio is unavailable. Please ask your administrator to check the configuration.")
-        return None
+        st.session_state.studio_error = "AI Studio is unavailable. Please ask your administrator to check the configuration."
     except APIError as error:
         status_code = getattr(error, "code", None)
         logger.warning("Gemini tutor request failed with HTTP status %s", status_code)
-        if status_code == 429:
-            st.warning("AI Studio has reached its usage limit. Please try again later.")
-            return None
-        if status_code in {500, 502, 503, 504}:
-            st.warning("AI Studio is busy. Your question is still here. Please try again shortly.")
-            return None
-        st.warning("AI Studio couldn’t answer this request. Please try again.")
-        return None
+        if status_code in {401, 403}:
+            st.session_state.studio_error = (
+                "AI Studio can’t connect. Ask your administrator to check the AI service key and permissions. "
+                "Your question is still here."
+            )
+        elif status_code == 429:
+            st.session_state.studio_error = "AI Studio has reached its usage limit. Please try again later."
+        elif status_code in {500, 502, 503, 504}:
+            st.session_state.studio_error = "AI Studio is busy. Your question is still here. Please try again shortly."
+        else:
+            st.session_state.studio_error = "AI Studio couldn’t answer this request. Please try again."
     except Exception as error:
         logger.warning("Unexpected tutor failure (%s)", type(error).__name__)
-        st.warning("I couldn’t get a response just now. Please try again.")
-        return None
+        st.session_state.studio_error = "I couldn’t get a response just now. Please try again."
+    return None
 
 
 def open_ai_learning_dialog(audience: str = None):
@@ -90,22 +103,11 @@ def _leave(destination=None):
         state["teacher_login_type"] = "login"
 
 
-def _clear():
-    st.session_state.update(snapclass_ai_messages=[], studio_example=False, studio_flipped=False)
-    st.session_state.pop("studio_retry_prompt", None)
-    st.session_state.pop("studio_suggestion", None)
-    st.session_state.pop("smartclass_ai_initial_prompt", None)
-
-
 def _reset_source():
     st.session_state.pop("studio_note", None)
     st.session_state.pop("studio_upload", None)
     st.session_state.studio_flipped = False
     st.session_state["studio_file_version"] = st.session_state.get("studio_file_version", 0) + 1
-
-
-def _suggest(mode, prompt):
-    st.session_state.update(studio_mode=mode, studio_suggestion=prompt)
 
 
 @st.dialog("Switch spaces")
@@ -162,47 +164,44 @@ def _choose_note(role):
         st.rerun()
 
 
-def _studio_tools(role, source):
-    with st.popover("Studio tools"):
-        with st.container(key="studio_menu", gap="xsmall"):
-            st.button("Clear chat", key="smartclass_ai_clear", icon=":material/delete_sweep:",
-                      width="stretch", on_click=_clear)
-            st.caption("Suggested actions")
-            if source:
-                actions = [("Understand", "Explain the key ideas"), ("Notes", "Make concise study notes"),
-                           ("Practice", "Generate 5 practice MCQs")]
+@st.dialog("Studio tools")
+def _studio_tools(role, source, studio):
+    if studio.current.mcp_tool:
+        st.caption("MCP is on. Choose a tool in the message box. Switch MCP off to ask the online tutor.")
+        actions = []
+    elif source:
+        st.caption("Suggested actions")
+        actions = [("Understand", "Explain the key ideas"), ("Notes", "Make concise study notes"),
+                   ("Practice", "Generate 5 practice MCQs")]
+    else:
+        st.caption("Suggested actions")
+        topic = "this topic" if studio.current.messages else "gradient descent"
+        actions = [("Understand", f"Explain {topic} intuitively"), ("Plan", "Build a 3-day revision plan"),
+                   ("Practice", "Generate 5 practice MCQs")]
+    for mode, prompt in actions:
+        if st.button(prompt, key=f"studio_suggest_{mode}", width="stretch",
+                     disabled=bool(source and source.get("error"))):
+            task = prompt
+            if not studio.current.messages and not source:
+                task += " The example topic is gradient descent."
+            studio.current.mode = mode
+            _queue(studio.current.question(prompt, source, task=task))
+    st.caption("Navigation")
+    for target, label in (("student", "Student Space"), ("teacher", "Teacher Space"), ("exam", "ExamSpace")):
+        if st.button(label, key=f"studio_to_{target}", width="stretch"):
+            if role and target not in (role, "exam") and st.session_state.get(f"{role}_data"):
+                st.session_state.studio_dialog = "switch"
             else:
-                topic = "this topic" if st.session_state.snapclass_ai_messages else "gradient descent"
-                actions = [("Understand", f"Explain {topic} intuitively"), ("Plan", "Build a 3-day revision plan"),
-                           ("Practice", "Generate 5 practice MCQs")]
-            for mode, prompt in actions:
-                st.button(prompt, key=f"studio_suggest_{mode}", width="stretch", on_click=_suggest,
-                          args=(mode, prompt), disabled=bool(source and source.get("error")))
-            st.caption("Navigation")
-            for target, label in (("student", "Student Space"), ("teacher", "Teacher Space"), ("exam", "ExamSpace")):
-                if st.button(label, key=f"studio_to_{target}", type="tertiary", width="stretch"):
-                    if role and target not in (role, "exam") and st.session_state.get(f"{role}_data"):
-                        _switch_space()
-                    else:
-                        _leave(target)
-                        st.rerun()
-            if st.button("Telegram Alerts", key="studio_alerts", type="tertiary", width="stretch"):
-                telegram_alerts_dialog()
-            if st.button("Walkthrough", icon=":material/play_circle:", key="studio_walk", width="stretch"):
-                from src.screens.home_screen import _show_home_tutorial
-                _show_home_tutorial()
-
-
-def _navigation(role, source, last):
-    with st.container(key="studio_heading", horizontal=True, vertical_alignment="center"):
-        show_html("ai_studio/workspace.html")
-        with st.container(key="studio_toolbar", horizontal=True, vertical_alignment="center", width="content"):
-            destination = "Dashboard" if role in ("teacher", "student") else "Home"
-            st.button(destination, key="smartclass_ai_back", icon=":material/arrow_back:", on_click=_leave)
-            if last:
-                with st.container(key="studio_listen", width=90):
-                    render_tts_player(last["content"], "studio_latest", studio=True)
-            _studio_tools(role, source)
+                _leave(target)
+            st.rerun()
+    for target, label in (("example", "View example"), ("alerts", "Telegram Alerts"), ("walk", "Walkthrough")):
+        if st.button(label, key=f"studio_{target}", width="stretch"):
+            st.session_state.studio_dialog = target
+            st.rerun()
+    if studio.current.messages and st.button("Clear chat", icon=":material/delete_sweep:", width="stretch"):
+        studio.clear()
+        st.session_state.studio_flipped = False
+        st.rerun()
 
 
 def _attach_upload(widget_key):
@@ -220,9 +219,9 @@ def _attach_upload(widget_key):
     st.session_state.studio_upload = source
 
 
+@st.dialog("Upload study material", on_dismiss="rerun")
 def _source_panel(role):
     state = st.session_state
-    signed_in = bool(role and state.get(f"{role}_data"))
     with st.container(key="studio_sources"):
         show_html("ai_studio/content_label.html", formats=", ".join(t.upper() for t in FILE_TYPES[:-1]),
                   last_format=FILE_TYPES[-1].upper(), limit=MAX_UPLOAD_MB)
@@ -238,38 +237,207 @@ def _source_panel(role):
             with st.container(key="studio_attachment", horizontal=True, vertical_alignment="center", wrap=False):
                 st.html(render_html("ai_studio/learning_panel.html", title=source["title"]))
                 st.button("Remove", key="studio_remove", on_click=_reset_source)
-        if signed_in and st.button("Choose a course note", key="studio_pick", icon=":material/menu_book:", width="stretch"):
-            _choose_note(role)
-    return source
+            if st.button("Done", type="primary", disabled=bool(source.get("error"))):
+                st.rerun()
+        if role in ("teacher", "student") and state.get(f"{role}_data"):
+            if st.button("Choose a course note", icon=":material/menu_book:", width="stretch"):
+                state.studio_dialog = "course"
+                st.rerun()
 
 
-def _message(message, index):
-    user = message["role"] == "user"
-    with st.container(key=f"studio_{'ask' if user else 'answer'}_{index}"):
-        show_html("ai_studio/reply.html", user=user, source=message.get("source"), stamp=message.get("stamp"))
-        st.markdown(sanitize_mermaid_blocks(message["content"]))
+@st.dialog("Saved notes", width="large")
+def _notes(studio):
+    st.caption("Notes stay in this session. Download a copy before leaving.")
+    if not studio.notes:
+        st.write("Use the note icon under an answer to save it here.")
+    for key, note in reversed(studio.notes.items()):
+        with st.container(border=True):
+            st.markdown(sanitize_mermaid_blocks(note))
+            with st.container(horizontal=True):
+                st.download_button("Download", note, file_name="study-note.md", mime="text/markdown",
+                                   key="download_" + key, on_click="ignore")
+                if st.button("Remove", key="remove_" + key):
+                    del studio.notes[key]
+                    st.rerun()
 
 
-def _flip():
-    st.session_state.studio_flipped = not st.session_state.get("studio_flipped", False)
+@st.dialog("Example", width="large")
+def _example(mode):
+    question, answer = EXAMPLE[mode]
+    st.write(question)
+    st.markdown(sanitize_mermaid_blocks(answer))
+    render_tts_player(answer, "studio_example", studio=True)
+    _flashcard(sample_card(mode), prefix="example")
 
 
-def _flashcard(card):
-    flipped = st.session_state.get("studio_flipped", False)
-    with st.container(key="studio_flash"):
-        st.html("<h3>Recall Flashcard</h3>")
-        with st.container(key="studio_card_text"):
+def _flip(key):
+    st.session_state[key] = not st.session_state.get(key, False)
+
+
+def _flashcard(card, prefix="studio"):
+    key = f"{prefix}_flipped"
+    flipped = st.session_state.get(key, False)
+    with st.container(key=f"{prefix}_flash"):
+        with st.container(key=f"{prefix}_card_text"):
             show_html("ai_studio/flashcard.html")
             st.markdown(sanitize_mermaid_blocks(card[0]))
             if flipped:
-                with st.container(key="studio_card_answer"):
+                with st.container(key=f"{prefix}_card_answer"):
                     st.markdown(sanitize_mermaid_blocks(card[1]))
         st.button("Hide answer" if flipped else "Flip to show answer", width="stretch",
-                  key="studio_flip", on_click=_flip)
+                  key=f"{prefix}_flip", on_click=_flip, args=(key,))
 
 
-def _select_mode(mode):
-    st.session_state.update(studio_mode=mode, studio_flipped=False)
+def _queue(index):
+    st.session_state.studio_pending = index
+    st.session_state.studio_flipped = False
+    st.rerun()
+
+
+def _answer(chat, index, source):
+    question = chat.messages[index]
+    material = source if question["source"] else None
+    if not chat.can_answer(index, material):
+        st.session_state.studio_error = "Reattach the original study material to try this question again."
+        st.rerun()
+    if question.get("mcp"):
+        try:
+            answer, key = studio_mcp.run(
+                question["mcp"], question["task"], material, seed=question.get("seed", 0),
+            )
+        except ValueError as error:
+            st.session_state.studio_error = str(error)
+        except Exception as error:
+            logger.warning("Studio MCP request failed (%s)", type(error).__name__)
+            st.session_state.studio_error = "MCP couldn’t finish. Retry or ask the administrator to check the study tools."
+        else:
+            question["seed"] = question.get("seed", 0) + 1
+            st.session_state.studio_new_reply = chat.answer(index, answer, None, answer_key=key)
+        st.rerun()
+        return
+    reply = _request_ai_response(
+        studio_prompt(question["task"], question["mode"], material), chat.ai_history(index),
+        image_bytes=(material or {}).get("image"), image_mime_type=(material or {}).get("mime"),
+    )
+    if reply:
+        answer, card = split_reply(reply, question["content"])
+        st.session_state.studio_new_reply = chat.answer(index, answer, card)
+    elif not st.session_state.get("studio_error"):
+        st.session_state.studio_error = "No answer was returned. Please try again."
+    st.rerun()
+
+
+def _message(studio, index, message, fresh):
+    if message["role"] == "user":
+        with st.container(key=f"studio_ask_{index}"):
+            if message.get("source"):
+                show_html("ai_studio/reply.html", source=message["source"])
+            if message.get("mcp"):
+                st.markdown(studio_mcp.plain_text(message["content"]))
+            else:
+                st.markdown(sanitize_mermaid_blocks(message["content"]))
+        return
+
+    key = message["key"]
+    with st.container(key="studio_answer_" + key):
+        if message.get("mcp"):
+            st.caption("Nexusclass MCP")
+        with st.container(key="studio_body_" + key):
+            st.markdown(sanitize_mermaid_blocks(message["content"]))
+        if message.get("answer_key"):
+            with st.expander("Show answer key"):
+                st.markdown(message["answer_key"])
+        with st.container(key="studio_actions_" + key, horizontal=True, wrap=False, gap=None,
+                          vertical_alignment="center"):
+            with st.container(width=34):
+                render_tts_player(message["content"], "studio_" + key, studio=True)
+            action = _controls(
+                "actions", "studio_buttons_" + key, text=message["content"],
+                rating=message.get("rating"), saved=key in studio.notes,
+                fresh=fresh == key, stamp=message["stamp"],
+            ).get("type")
+        if action == "regenerate":
+            _queue(index - 1)
+        elif action in ("like", "dislike"):
+            message["rating"] = None if message.get("rating") == action else action
+            st.rerun()
+        elif action == "note":
+            studio.toggle_note(message)
+            st.rerun()
+
+
+def _handle_action(event, role, studio, source):
+    chat = studio.current
+    action = event.get("type")
+    if action in ("new", "select"):
+        key = event.get("id") if action == "select" else None
+        if key == chat.key or (key and key not in studio.chats):
+            return
+        studio.select(key)
+        _reset_source()
+        st.rerun()
+    elif action == "save" and chat.messages:
+        chat.saved = not chat.saved
+        st.rerun()
+    elif action == "leave":
+        _leave()
+        st.rerun()
+    elif action == "detach":
+        _reset_source()
+        st.rerun()
+    elif action == "mcp_mode":
+        tool = event.get("tool")
+        if isinstance(tool, str) and (tool == "" or tool in studio_mcp.TOOLS):
+            if not tool and chat.mcp_tool and source:
+                _reset_source()
+                st.toast("Attachment removed when leaving MCP.")
+            chat.mcp_tool = tool
+            st.rerun()
+    elif action == "mcp_run":
+        text = str(event.get("text") or "").strip()
+        try:
+            options = studio_mcp.settings(event)
+            tool = options["tool"]
+            material = None if tool == "plan" else source
+            studio_mcp.arguments(options, text, material)
+        except ValueError as error:
+            st.toast(str(error))
+            return
+        chat.mcp_tool = tool
+        title = studio_mcp.TOOLS[tool]
+        if tool == "plan":
+            unit = "day" if options["days"] == 1 else "days"
+            title = f"{title} · {options['days']} {unit} · {options['minutes']} min/day"
+        description = title if material else f"{title} · {shorten(text, width=65, placeholder='…')}"
+        _queue(chat.question(description, material, task=title if material else text, mcp=options))
+    elif action == "send" and not chat.mcp_tool:
+        text = str(event.get("text") or "").strip()
+        if text and not (source and source.get("error")):
+            if event.get("mode") in MODES:
+                chat.mode = event["mode"]
+            _queue(chat.question(text, source))
+    elif action == "mode" and event.get("mode") in MODES:
+        if chat.mode != event["mode"]:
+            chat.mode = event["mode"]
+            st.session_state.studio_flipped = False
+            st.rerun()
+    elif action == "tools":
+        _studio_tools(role, source, studio)
+    elif action == "attach":
+        _source_panel(role)
+    elif action == "notes":
+        _notes(studio)
+    elif action == "course" and role in ("student", "teacher") and st.session_state.get(f"{role}_data"):
+        _choose_note(role)
+    elif action == "example":
+        _example(chat.mode)
+    elif action == "switch":
+        _switch_space()
+    elif action == "alerts":
+        telegram_alerts_dialog()
+    elif action == "walk":
+        from src.screens.home_screen import _show_home_tutorial
+        _show_home_tutorial()
 
 
 def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_name: str = None):
@@ -277,93 +445,57 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
     role = audience or state.get("login_type") or state.get("user_role")
     profile = state.get(f"{role}_data") or {}
     owner = (role, profile.get(f"{role}_id") or profile.get("id") or display_name)
-    if state.get("studio_owner") != owner:
+    if "studio_session" not in state or state.studio_session.owner != owner:
         _reset_source()
-        state.update(studio_owner=owner, snapclass_ai_messages=[], studio_flipped=False,
-                     studio_example=True, studio_mode="Understand")
-        state.pop("studio_suggestion", None)
-        state.pop("studio_retry_prompt", None)
-    history = state.snapclass_ai_messages
+        state.studio_session = StudioSession(owner)
+        for key in ("studio_pending", "studio_dialog", "studio_new_reply", "studio_error"):
+            state.pop(key, None)
+    studio = state.studio_session
+    chat = studio.current
     if initial_prompt:
         state.pop("smartclass_ai_initial_prompt", None)
         _reset_source()
+        chat.mcp_tool = ""
+        state.studio_pending = chat.question(initial_prompt)
+    source = state.get("studio_upload") or state.get("studio_note")
+    pending = state.pop("studio_pending", None)
+    fresh = state.pop("studio_new_reply", None)
+    busy = pending is not None
     midnight("ai-studio")
     st.html(UI_DIR / "ai_studio/layout.css")
-    with st.container(key="studio_page"):
-        header = st.container()
-        with st.container(key="studio_modes"):
-            for option, (icon, _) in MODES.items():
-                st.button(option, key=f"studio_mode_{option}", icon=f":material/{icon}:", width="stretch",
-                          type="primary" if state.studio_mode == option else "secondary",
-                          on_click=_select_mode, args=(option,))
-
-        # Reserve the left column first so keyboard and phone reading order match the layout.
-        with st.container(key="studio_grid"):
-            chat = st.container(key="studio_main")
-            side = st.container(key="studio_side")
-        with side:
-            source = _source_panel(role)
-        invalid = bool(source and "error" in source)
-        mode = state.studio_mode
-        with chat:
-            stream = st.container(key="studio_chat", border=False, autoscroll=bool(history),
-                                  height=410 if history else "content")
-            with st.container(key="studio_composer"):
-                question = st.chat_input("Ask anything about your topic or uploaded file...",
-                                         key="smartclass_ai_input", disabled=invalid)
-
-        suggestion = state.pop("studio_suggestion", None)
-        retry = state.pop("studio_retry_prompt", None)
-        request = initial_prompt or suggestion or retry or question
-        example = not history and state.studio_example and not source and not request
-        last = next((m for m in reversed(history) if m["role"] == "assistant"), None)
-        if example:
-            example_question, example_answer = EXAMPLE[mode]
-            last = {"role": "assistant", "mode": mode, "content": example_answer, "card": sample_card(mode)}
-        with header:
-            _navigation(role, source, last)
-        if last and last.get("card"):
-            with side:
-                _flashcard(last["card"])
-        with stream:
-            if example:
-                st.html('<span class="nx-example-badge">Example</span>')
-                _message({"role": "user", "content": example_question}, 0)
-                _message(last, 1)
-            elif not history and not request:
-                name = (display_name or profile.get("name") or "").strip()
-                title = "What would you like to study" + (f", {name}" if name else "") + "?"
-                st.subheader(title)
-                st.caption("Choose a mode and type a question, or find suggestions in Studio tools.")
-            for index, msg in enumerate(history):
-                _message(msg, index)
-            if request and not invalid:
-                state.studio_example = False
-                state.studio_flipped = False
-                material = source or {}
-                user = {"role": "user", "content": request, "source": material.get("title")}
-                history.append(user)
-                _message(user, len(history)-1)
-                task = request
-                if suggestion and len(history) == 1 and not source:
-                    task += " The example topic is gradient descent."
-                with st.spinner("Working on your answer…"):
-                    reply = _request_ai_response(
-                        studio_prompt(task, mode, source), history[:-1],
-                        image_bytes=material.get("image"), image_mime_type=material.get("mime"),
-                    )
-                if reply:
-                    answer, card = split_reply(reply, request)
-                    history.append({
-                        "role": "assistant", "mode": mode, "content": answer, "card": card,
-                        "source": material.get("title"),
-                        "stamp": datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%I:%M %p"),
-                    })
-                    st.rerun()
-            if history and history[-1]["role"] == "user":
-                st.button("Retry question", key="studio_retry", on_click=_retry)
-
-
-def _retry():
-    question = st.session_state.snapclass_ai_messages.pop()
-    st.session_state.studio_retry_prompt = question["content"]
+    with st.container(key="studio_page", gap=None):
+        nav = _controls(
+            "navigation", "studio_nav", current=chat.key, chats=list(studio.recent()),
+            name=str(display_name or profile.get("name") or "").strip() or "Guest",
+            notes=len(studio.notes), busy=busy,
+            destination="Dashboard" if role in ("teacher", "student") else "Home",
+        )
+        if chat.messages:
+            with st.container(key="studio_chat", border=False, height=500, autoscroll=True):
+                with st.container(key="studio_thread_" + chat.key):
+                    for index, message in enumerate(chat.messages):
+                        _message(studio, index, message, fresh)
+                    if busy:
+                        st.html(render_html("ai_studio/thinking.html"))
+                    error = state.pop("studio_error", None)
+                    if error:
+                        st.warning(error)
+                    if not busy and chat.messages[-1]["role"] == "user":
+                        if st.button("Retry question", key="studio_retry"):
+                            _queue(len(chat.messages) - 1)
+                    last = next((m for m in reversed(chat.messages) if m["role"] == "assistant"), None)
+                    if last and last.get("card"):
+                        with st.expander("Recall flashcard", icon=":material/style:"):
+                            _flashcard(last["card"])
+        composer = _controls(
+            "composer", "studio_composer_" + chat.key, empty=not chat.messages, mode=chat.mode,
+            modes=list(MODES), busy=busy, source=source and source["title"],
+            mcpTool=chat.mcp_tool, mcpTools=studio_mcp.TOOLS,
+            image=bool(source and source.get("image")),
+            error=source and source.get("error"), signedIn=bool(profile),
+        )
+    if busy:
+        _answer(chat, pending, source)
+    else:
+        dialog = state.pop("studio_dialog", None)
+        _handle_action(nav or composer or {"type": dialog}, role, studio, source)

@@ -10,18 +10,19 @@ button:hover { background:#10489f; }
 button:focus-visible { outline:3px solid #D4FF24; outline-offset:-3px; }
 button:disabled { cursor:default; opacity:.7; }
 button.studio {
-    min-height:36px; box-sizing:border-box; width:100%; padding:0 6px; font:600 0.8125rem Geist,"Segoe UI",sans-serif;
-    background:#10141c; color:#f7f9ff; border:1px solid #ffffff26;
+    min-height:34px; width:34px; padding:0; gap:0; font-size:0;
+    background:transparent; color:#72767b; border-radius:10px;
 }
-button.studio:hover { background:#14284c; border-color:#a5c8ff; }
-button.studio:focus-visible { outline-color:#D4FF24; }
+button.studio:hover { background:#ecedee; color:#171717; }
+button.studio:focus-visible { outline-color:#10a37f; }
 button.studio:before {
     content:""; width:17px; height:17px;
-    background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4ff24' stroke-width='1.8'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E");
+    background:currentColor;
+    mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14'/%3E%3C/svg%3E");
 }
-button.studio[aria-pressed=true]:before { background:#d4ff24; width:10px; height:10px; }
+button.studio[aria-pressed=true]:before { background:#08775e; mask:none; width:10px; height:10px; }
 button[data-error] { background:#ffedd5; color:#7c2d12; }
-button.studio[data-error]:before { display:none; }
+button.studio[data-error]:before { content:"!"; font:700 14px sans-serif; mask:none; background:none; }
 span { font:0.875rem "Segoe UI",sans-serif; }
 .studio + span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 </style>
