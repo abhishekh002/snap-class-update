@@ -4,6 +4,7 @@ import asyncio
 import re
 
 from src.ai.document_reader import MAX_DOCUMENT_CHARS
+from src.ai.studio_guides import TutorQuestion, echoes_prompt, notes_request
 
 
 TOOLS = {"notes": "Study notes", "quiz": "Quiz", "plan": "Study plan"}
@@ -70,7 +71,13 @@ def plain_text(value):
 def format_result(tool, result):
     lines = []
     key = []
-    if tool == "notes":
+    if tool == "notes" and result.get("guide"):
+        lines = ["### " + result["guide"], result["intro"]]
+        for number, (title, task, code) in enumerate(result["steps"], 1):
+            lines.extend([f"**{number}. {title}**", task])
+            if code:
+                lines.append(f"~~~python\n{code}\n~~~")
+    elif tool == "notes":
         terms = " · ".join(plain_text(term) for term in result["key_terms"])
         lines = ["### Study notes"]
         if terms:
@@ -100,7 +107,18 @@ def format_result(tool, result):
     return "\n\n".join(lines), "\n\n".join(key) or None
 
 
-def run(options, text, source, seed=0):
+def generate(options, text, source, seed=0):
     name, params = arguments(options, text, source, seed)
+    typed_notes = options["tool"] == "notes" and not source
+    if typed_notes:
+        guide = notes_request(text)
+        if guide:
+            return guide
     result = asyncio.run(asyncio.wait_for(_call(name, params), timeout=30))
-    return format_result(options["tool"], result)
+    if typed_notes and echoes_prompt(text, result):
+        raise TutorQuestion("The only point is the original text. Choose how to use it.")
+    return result
+
+
+def run(options, text, source, seed=0):
+    return format_result(options["tool"], generate(options, text, source, seed))

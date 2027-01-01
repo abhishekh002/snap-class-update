@@ -54,7 +54,7 @@ class Conversation:
         """Local study material and results stay out of online tutor prompts."""
         return [item for item in self.messages[:index] if not item.get("mcp")]
 
-    def answer(self, index, content, card, *, answer_key=None):
+    def answer(self, index, content, card, *, answer_key=None, study_result=None):
         """Replace only the requested reply, keeping later turns and saved notes."""
         self.updated = now()
         question = self.messages[index]
@@ -64,6 +64,8 @@ class Conversation:
             "key": uuid4().hex,
             "mcp": question.get("mcp"), "answer_key": answer_key,
         }
+        if study_result is not None:
+            response["study_result"] = study_result
         end = index + 1
         if end < len(self.messages) and self.messages[end]["role"] == "assistant":
             end += 1
@@ -81,7 +83,8 @@ class StudioSession:
     def select(self, key=None):
         if self.current.messages:
             self.chats[self.current.key] = self.current
-        self.current = self.chats[key] if key else Conversation()
+        # A new conversation starts empty but keeps the learner's local tool.
+        self.current = self.chats[key] if key else Conversation(mcp_tool=self.current.mcp_tool)
 
     def clear(self):
         self.chats.pop(self.current.key, None)

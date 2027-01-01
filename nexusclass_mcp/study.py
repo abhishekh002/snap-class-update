@@ -18,6 +18,7 @@ _DEFINITION = re.compile(
     r"^(.{1,64}?)(\s+(?:is|are|means|refers to|describes)\s+|:\s+|\s+[–—-]\s+)(.+)$",
     re.IGNORECASE,
 )
+_QUESTION_HEADING = re.compile(r"^(?:what|who|where|when|how|which|why)\s+(?:is|are)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,8 @@ def _facts(text: str) -> list[Fact]:
             continue
         for part in re.split(r"(?<=[.!?।])\s+|(?<=[。！？])", line):
             sentence = " ".join(part.split())
-            if not sentence or sentence.casefold() in seen:
+            # A question heading is not a definition of "what" or "how".
+            if not sentence or _QUESTION_HEADING.match(sentence) or sentence.casefold() in seen:
                 continue
             seen.add(sentence.casefold())
             match = _DEFINITION.match(sentence)

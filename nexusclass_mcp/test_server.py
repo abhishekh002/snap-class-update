@@ -11,6 +11,15 @@ from study import notes, plan, quiz
 
 
 class OfflineTools(unittest.TestCase):
+    def test_question_headings_are_never_returned_as_definitions(self):
+        with self.assertRaises(ValueError):
+            notes("what is python", 5)
+        lesson = "What is momentum?\nMomentum is mass times velocity."
+        result = notes(lesson, 5)
+        self.assertEqual(result["key_terms"], ["Momentum"])
+        self.assertEqual(result["key_points"], [{"text": "Momentum is mass times velocity.", "source_line": 2}])
+        self.assertEqual(len(quiz(lesson, 5, 0)["questions"]), 1)
+
     def test_notes_preserve_line_numbers_and_ignore_repetition(self):
         text = "\n# Circuits\n- **Current** is the flow of charge.\nCurrent is the flow of charge.\nVoltage is potential difference."
         result = notes(text, 5)

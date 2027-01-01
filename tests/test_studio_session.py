@@ -9,6 +9,25 @@ class StudioSessionTests(TestCase):
     def setUp(self):
         self.studio = StudioSession(("student", 1))
 
+    def test_new_chats_keep_mcp_but_do_not_copy_messages_or_change_other_chats(self):
+        for tool in ("notes", "quiz", "plan"):
+            with self.subTest(tool=tool):
+                studio = StudioSession(("student", 1))
+                studio.current.mcp_tool = tool
+                studio.select()
+                self.assertEqual(studio.current.mcp_tool, tool)
+                previous = studio.current
+                previous.question("Local lesson", mcp={"tool": tool})
+                studio.select()
+                self.assertEqual(studio.current.mcp_tool, tool)
+                self.assertEqual(studio.current.messages, [])
+                studio.current.mcp_tool = ""
+                studio.select()
+                self.assertEqual(studio.current.mcp_tool, "")
+                studio.select(previous.key)
+                self.assertEqual(studio.current.mcp_tool, tool)
+                self.assertEqual(StudioSession(("student", 2)).current.mcp_tool, "")
+
     def test_chats_are_session_and_profile_local(self):
         chat = self.studio.current
         chat.question("Show me an example")

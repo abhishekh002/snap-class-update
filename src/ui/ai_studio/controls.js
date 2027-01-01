@@ -164,7 +164,7 @@ const suggestions = [
     ["cap", "Prepare for Exams", "Practice", "Quiz me with five exam questions on "],
 ];
 
-function composer(root, data, send, signal) {
+function composer(root, data, send, signal, setTriggerValue) {
     if (!root.children.length) {
         root.innerHTML = `
         <div class="sc-welcome">
@@ -227,12 +227,19 @@ function composer(root, data, send, signal) {
     }
     if (mode.dataset.server !== (tool || data.mode) || data.busy) mode.value = tool || data.mode;
     mode.dataset.server = tool || data.mode;
+    let switching = false;
     const changeTool = value => {
-        submit.disabled = true;
-        send({type:"mcp_mode",tool:value});
+        if (switching || data.busy || value === tool) return;
+        switching = true;
+        switcher.disabled = mode.disabled = submit.disabled = field.disabled = true;
+        switcher.setAttribute("aria-busy", "true");
+        switcher.textContent = "…";
+        setTriggerValue("mcp_" + (value || "off"), true);
     };
     mode.onchange = () => local ? changeTool(mode.value) : send({type:"mode",mode:mode.value});
     switcher.setAttribute("aria-pressed", String(local));
+    switcher.removeAttribute("aria-busy");
+    switcher.textContent = local ? "MCP on" : "MCP";
     switcher.title = local ? "Switch back to online AI chat" : "Use MCP study tools";
     settings.hidden = !local;
     if (settings.dataset.tool !== tool) count.value = tool === "quiz" ? 5 : 6;
@@ -242,10 +249,13 @@ function composer(root, data, send, signal) {
         input.parentElement.hidden = input === count ? plan : !plan;
         input.disabled = data.busy || !local || input.parentElement.hidden;
     }
-    find(".sc-welcome p").textContent = local ? "MCP runs on the Nexusclass server without an AI key." : "Your personal AI learning companion.";
+    find(".sc-welcome p").textContent = tool === "notes"
+        ? "Paste a lesson to extract key points, or choose Quiz or Study plan below."
+        : local ? "MCP runs on the Nexusclass server without an AI key." : "Your personal AI learning companion.";
     find(".sc-suggestions").hidden = local;
     field.placeholder = plan ? "Enter topics separated by commas, e.g. Motion, Forces, Energy"
-        : local ? "Paste lesson text or attach a document..." : "Ask anything, or upload your study material...";
+        : tool === "notes" ? "Paste a lesson, attach a file, or type a question..."
+        : local ? "Paste lesson text or attach a document..." : "Ask the online tutor, or upload your study material...";
     field.hidden = useFile;
     find('[data-do="attach"]').hidden = plan;
     mic.hidden = useFile;
@@ -262,7 +272,7 @@ function composer(root, data, send, signal) {
         field.style.height = field.scrollHeight + "px";
         reuse.hidden = !local || plan || useFile || !root.lastLesson || Boolean(field.value);
         settings.querySelector("span").hidden = !reuse.hidden;
-        submit.disabled = data.busy || Boolean(blocked) || (!useFile && !field.value.trim());
+        submit.disabled = switching || data.busy || Boolean(blocked) || (!useFile && !field.value.trim());
     }
     field.oninput = resize;
     requestAnimationFrame(resize);
@@ -330,7 +340,7 @@ function composer(root, data, send, signal) {
     menu.ontoggle = e => plus.setAttribute("aria-expanded",e.newState === "open");
     root.onclick = e => {
         const el = e.target.closest("button");
-        if (!el || data.busy || el.type === "submit") return;
+        if (!el || data.busy || switching || el.type === "submit") return;
         const {suggest,do:action} = el.dataset;
         if (suggest !== undefined) {
             const [, , choice, prompt] = suggestions[Number(suggest)];
@@ -444,6 +454,6 @@ export default function ({parentElement, data, setTriggerValue}) {
         parentElement.append(root);
     }
     const send = value => setTriggerValue("action",value);
-    ({navigation,composer,actions})[data.kind](root, data, send, controller.signal);
+    ({navigation,composer,actions})[data.kind](root, data, send, controller.signal, setTriggerValue);
     return () => controller.abort();
 }

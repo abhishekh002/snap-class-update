@@ -1,14 +1,17 @@
 import logging
+from functools import partial
 from textwrap import shorten
 
 import streamlit as st
 from google.genai.errors import APIError
 
 from src.ai import studio_mcp
+from src.ai.studio_guides import TutorQuestion, echoes_prompt
 from src.ai.agent import ask_snapclass_ai
 from src.components.markdown_utils import sanitize_mermaid_blocks
 from src.components.dialog_telegram import telegram_alerts_dialog
 from src.components.studio_session import StudioSession
+from src.components.studio_downloads import download_dialog
 from src.components.tts_player import render_tts_player
 from src.ai.studio import (
     EXAMPLE, FILE_TYPES, MAX_UPLOAD_MB, MODES, sample_card, source_from_file,
@@ -24,9 +27,28 @@ _CONTROLS = st.components.v2.component(
 )
 
 
+def _change_mcp_tool(composer_key, tool):
+    """Apply the selection before Streamlit renders the next composer."""
+    studio = st.session_state.get("studio_session")
+    if not studio or composer_key != "studio_composer_" + studio.current.key:
+        return
+    chat = studio.current
+    if not tool and chat.mcp_tool:
+        attached = st.session_state.get("studio_upload") or st.session_state.get("studio_note")
+        _reset_source()
+        if attached:
+            st.toast("Attachment removed when leaving MCP.")
+    chat.mcp_tool = tool
+
+
 def _controls(kind, key, **data):
+    callbacks = {}
+    if kind == "composer":
+        for tool in ("", *studio_mcp.TOOLS):
+            callbacks[f"on_mcp_{tool or 'off'}_change"] = partial(_change_mcp_tool, key, tool)
     return _CONTROLS(
         key=key, height="content", data={"kind": kind, **data}, on_action_change=lambda: None,
+        **callbacks,
     ).action or {}
 
 
@@ -294,31 +316,79 @@ def _queue(index):
     st.rerun()
 
 
+def _visible_messages(messages):
+    """Offer a retry for a previous copy-back without editing the saved conversation."""
+    if len(messages) >= 2:
+        question, reply = messages[-2:]
+        if (question["role"] == "user" and reply["role"] == "assistant"
+                and (question.get("mcp") or {}).get("tool") == "notes"
+                and not question.get("source")
+                and echoes_prompt(question["task"], reply.get("study_result", {}))):
+            return [*messages[:-2], dict(question, content=question["task"], needs_tutor=True)]
+    return messages
+
+
+def _question_options(chat, index):
+    st.write("For an explanation, ask the online tutor. For local notes, paste a lesson or attach a document.")
+    st.caption("Only the question above goes to the tutor when you choose it. "
+               "The chat stays online until you select MCP again.")
+    with st.container(horizontal=True):
+        online = st.button("Ask online tutor", key=f"tutor_{chat.key}_{index}", icon=":material/school:")
+        if st.button("Attach a lesson", key=f"attach_lesson_{chat.key}_{index}", icon=":material/attach_file:"):
+            st.session_state.studio_dialog = "attach"
+            st.rerun()
+    if not online:
+        return
+    question = chat.messages[index]
+    # Only replace a previous duplicate when the learner chooses how to proceed.
+    if index == len(chat.messages) - 2:
+        chat.messages.pop()
+    question.pop("needs_tutor", None)
+    question["content"] = question["task"]
+    _reset_source()
+    chat.mcp_tool = ""
+    chat.mode = "Understand"
+    question.update(mcp=None, mode=chat.mode, tutor_requested=True)
+    _queue(index)
+
+
 def _answer(chat, index, source):
     question = chat.messages[index]
     material = source if question["source"] else None
     if not chat.can_answer(index, material):
         st.session_state.studio_error = "Reattach the original study material to try this question again."
         st.rerun()
-    if question.get("mcp"):
+    if question.get("mcp") and not question.get("tutor_requested"):
         try:
-            answer, key = studio_mcp.run(
+            result = studio_mcp.generate(
                 question["mcp"], question["task"], material, seed=question.get("seed", 0),
             )
+            answer, key = studio_mcp.format_result(question["mcp"]["tool"], result)
+        except TutorQuestion:
+            question["content"] = question["task"]
+            question["needs_tutor"] = True
         except ValueError as error:
             st.session_state.studio_error = str(error)
         except Exception as error:
             logger.warning("Studio MCP request failed (%s)", type(error).__name__)
             st.session_state.studio_error = "MCP couldn’t finish. Retry or ask the administrator to check the study tools."
         else:
+            if result.get("guide"):
+                question["content"] = question["task"]
             question["seed"] = question.get("seed", 0) + 1
-            st.session_state.studio_new_reply = chat.answer(index, answer, None, answer_key=key)
+            st.session_state.studio_new_reply = chat.answer(
+                index, answer, None, answer_key=key, study_result=result,
+            )
         st.rerun()
         return
-    reply = _request_ai_response(
-        studio_prompt(question["task"], question["mode"], material), chat.ai_history(index),
-        image_bytes=(material or {}).get("image"), image_mime_type=(material or {}).get("mime"),
-    )
+    if question.get("tutor_requested"):
+        # Start online with just the approved question, including on retries.
+        reply = _request_ai_response(studio_prompt(question["task"], "Understand"), [])
+    else:
+        reply = _request_ai_response(
+            studio_prompt(question["task"], question["mode"], material), chat.ai_history(index),
+            image_bytes=(material or {}).get("image"), image_mime_type=(material or {}).get("mime"),
+        )
     if reply:
         answer, card = split_reply(reply, question["content"])
         st.session_state.studio_new_reply = chat.answer(index, answer, card)
@@ -332,7 +402,7 @@ def _message(studio, index, message, fresh):
         with st.container(key=f"studio_ask_{index}"):
             if message.get("source"):
                 show_html("ai_studio/reply.html", source=message["source"])
-            if message.get("mcp"):
+            if message.get("mcp") or message.get("tutor_requested"):
                 st.markdown(studio_mcp.plain_text(message["content"]))
             else:
                 st.markdown(sanitize_mermaid_blocks(message["content"]))
@@ -340,8 +410,15 @@ def _message(studio, index, message, fresh):
 
     key = message["key"]
     with st.container(key="studio_answer_" + key):
-        if message.get("mcp"):
-            st.caption("Nexusclass MCP")
+        if studio.current.messages[index - 1].get("tutor_requested"):
+            st.caption("Nexusclass · Online tutor")
+        elif message.get("mcp"):
+            if message.get("study_result", {}).get("guide"):
+                st.caption("Nexusclass · Offline guide")
+            elif message.get("study_result"):
+                st.caption("Nexusclass MCP")
+            else:
+                st.caption("Nexusclass · Online tutor")
         with st.container(key="studio_body_" + key):
             st.markdown(sanitize_mermaid_blocks(message["content"]))
         if message.get("answer_key"):
@@ -364,6 +441,10 @@ def _message(studio, index, message, fresh):
         elif action == "note":
             studio.toggle_note(message)
             st.rerun()
+        if message.get("study_result") and st.button(
+            "Download", key="studio_download_" + key, icon=":material/download:", type="tertiary"
+        ):
+            download_dialog(message)
 
 
 def _handle_action(event, role, studio, source):
@@ -385,14 +466,6 @@ def _handle_action(event, role, studio, source):
     elif action == "detach":
         _reset_source()
         st.rerun()
-    elif action == "mcp_mode":
-        tool = event.get("tool")
-        if isinstance(tool, str) and (tool == "" or tool in studio_mcp.TOOLS):
-            if not tool and chat.mcp_tool and source:
-                _reset_source()
-                st.toast("Attachment removed when leaving MCP.")
-            chat.mcp_tool = tool
-            st.rerun()
     elif action == "mcp_run":
         text = str(event.get("text") or "").strip()
         try:
@@ -403,7 +476,9 @@ def _handle_action(event, role, studio, source):
         except ValueError as error:
             st.toast(str(error))
             return
-        chat.mcp_tool = tool
+        if tool != chat.mcp_tool:
+            st.toast("The selected study tool changed. Please check it and try again.")
+            return
         title = studio_mcp.TOOLS[tool]
         if tool == "plan":
             unit = "day" if options["days"] == 1 else "days"
@@ -473,17 +548,21 @@ def ai_chat_screen(initial_prompt: str = None, audience: str = None, display_nam
         if chat.messages:
             with st.container(key="studio_chat", border=False, height=500, autoscroll=True):
                 with st.container(key="studio_thread_" + chat.key):
-                    for index, message in enumerate(chat.messages):
+                    messages = _visible_messages(chat.messages)
+                    for index, message in enumerate(messages):
                         _message(studio, index, message, fresh)
                     if busy:
                         st.html(render_html("ai_studio/thinking.html"))
                     error = state.pop("studio_error", None)
                     if error:
                         st.warning(error)
-                    if not busy and chat.messages[-1]["role"] == "user":
-                        if st.button("Retry question", key="studio_retry"):
-                            _queue(len(chat.messages) - 1)
-                    last = next((m for m in reversed(chat.messages) if m["role"] == "assistant"), None)
+                    if not busy and messages[-1]["role"] == "user":
+                        question = messages[-1]
+                        if question.get("needs_tutor"):
+                            _question_options(chat, len(messages) - 1)
+                        elif st.button("Retry question", key="studio_retry"):
+                            _queue(len(messages) - 1)
+                    last = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
                     if last and last.get("card"):
                         with st.expander("Recall flashcard", icon=":material/style:"):
                             _flashcard(last["card"])
