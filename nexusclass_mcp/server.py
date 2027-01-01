@@ -1,21 +1,24 @@
-"""Nexusclass study tools over local MCP standard input and output."""
+"""Read-only Nexusclass tools. Standard input and output by default."""
 
-import os
+import argparse
+import logging
 import sys
 from pathlib import Path
 from typing import Annotated, Literal
 from typing_extensions import TypedDict
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.server import Settings
 from mcp.types import ToolAnnotations
 from pydantic import Field, StringConstraints
 
 
-HERE = Path(__file__).resolve().parent
 if __name__ == "__main__":
-    # FastMCP looks for .env in its working directory. Stay out of the app root.
-    os.chdir(HERE)
-    sys.path.insert(0, str(HERE.parent))
+    # Isolated Python omits the script directory. Trust only this checkout.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    # SDK validation and request logs can contain lesson text.
+    logging.disable(logging.CRITICAL)
+    Settings.model_config["env_file"] = None
 
 from nexusclass_mcp import study
 from src.ai.document_reader import MAX_DOCUMENT_CHARS
@@ -30,6 +33,9 @@ server = FastMCP(
         "Study plans need only a list of topics and a time budget."
     ),
     log_level="WARNING",
+    stateless_http=True,
+    json_response=True,
+    max_request_body_size=256 * 1024,
 )
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
@@ -118,4 +124,11 @@ def studio_lesson(mode: Literal["Notes", "Practice", "Plan"], topic: str) -> str
 
 
 if __name__ == "__main__":
-    server.run(transport="stdio")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
+    if parser.parse_args().transport == "streamable-http":
+        from nexusclass_mcp.http_transport import serve
+
+        serve(server)
+    else:
+        server.run(transport="stdio")

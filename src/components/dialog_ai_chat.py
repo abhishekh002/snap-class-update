@@ -360,6 +360,7 @@ def _answer(chat, index, source):
         st.rerun()
     if question.get("mcp") and not question.get("tutor_requested"):
         try:
+            studio_mcp.reserve_request(st.session_state)
             result = studio_mcp.generate(
                 question["mcp"], question["task"], material, seed=question.get("seed", 0),
             )
@@ -367,10 +368,9 @@ def _answer(chat, index, source):
         except TutorQuestion:
             question["content"] = question["task"]
             question["needs_tutor"] = True
-        except ValueError as error:
+        except studio_mcp.StudyError as error:
             st.session_state.studio_error = str(error)
-        except Exception as error:
-            logger.warning("Studio MCP request failed (%s)", type(error).__name__)
+        except Exception:
             st.session_state.studio_error = "MCP couldn’t finish. Retry or ask the administrator to check the study tools."
         else:
             if result.get("guide"):
@@ -473,7 +473,7 @@ def _handle_action(event, role, studio, source):
             tool = options["tool"]
             material = None if tool == "plan" else source
             studio_mcp.arguments(options, text, material)
-        except ValueError as error:
+        except studio_mcp.StudyError as error:
             st.toast(str(error))
             return
         if tool != chat.mcp_tool:

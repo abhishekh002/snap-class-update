@@ -1,11 +1,116 @@
 """AI Studio's local tools, including the real stdio connection."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from src.ai import studio_mcp
 from src.ai.studio_guides import TutorQuestion, notes_request
 from src.components.studio_session import Conversation, StudioSession
+
+
+class HostedStudyTests(TestCase):
+    def test_clean_interpreter_different_directory_and_unicode(self):
+        root = Path(__file__).resolve().parents[1]
+        env = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT", "WINDIR") if name in os.environ}
+        with TemporaryDirectory(prefix="study café ") as directory:
+            env.update(HOME=directory, USERPROFILE=directory, PYTHONPATH=directory, LANG="C")
+            Path(directory, "mcp.py").write_text("raise RuntimeError('unexpected import')", encoding="utf-8")
+            check = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from src.ai import studio_mcp
+from nexusclass_mcp.client import SERVER
+assert SERVER.command == sys.executable
+assert SERVER.args[:4] == ['-I', '-B', '-X', 'utf8']
+lesson = 'Café is a French word. प्रकाश is light.'
+answer = studio_mcp.generate(studio_mcp.settings({'tool':'notes'}), '', {'text':lesson})
+assert 'प्रकाश' in answer['key_points'][1]['text']
+"""
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", "-X", "utf8", "-c", check, str(root)],
+                cwd=directory, env=env, capture_output=True, timeout=45,
+            )
+            self.assertEqual(result.returncode, 0)
+            self.assertFalse(result.stdout or result.stderr)
+            self.assertEqual(os.listdir(directory), ["mcp.py"])
+
+    def test_sliding_window_is_per_session_and_expires(self):
+        session = {}
+        with patch("nexusclass_mcp.limits.monotonic", return_value=100) as clock:
+            for _ in range(10):
+                studio_mcp.reserve_request(session)
+            clock.return_value = 159.5
+            with self.assertRaisesRegex(studio_mcp.StudyError, "1 second"):
+                studio_mcp.reserve_request(session)
+            studio_mcp.reserve_request({})
+            clock.return_value = 160
+            studio_mcp.reserve_request(session)
+
+    def test_busy_invalid_and_failed_calls_do_not_leak_or_consume_slots(self):
+        slots = BoundedSemaphore(2)
+        options = studio_mcp.settings({"tool": "quiz"})
+        with patch.object(studio_mcp, "_WORKERS", slots), patch.object(studio_mcp, "_call") as call:
+            large = " " * studio_mcp.MAX_DOCUMENT_CHARS + "A"
+            for tool, text, source in [("quiz", large, None), ("notes", "", {"text": large}), ("plan", large, None)]:
+                with self.assertRaises(studio_mcp.StudyError):
+                    studio_mcp.generate(studio_mcp.settings({"tool": tool}), text, source)
+            with slots, slots, self.assertRaisesRegex(studio_mcp.StudyError, "busy"):
+                studio_mcp.generate(options, "A lesson.", None)
+            call.assert_not_called()
+            call.side_effect = ValueError("sensitive input")
+            with self.assertRaisesRegex(studio_mcp.StudyError, "unavailable") as error:
+                studio_mcp.generate(options, "A lesson.", None)
+            self.assertNotIn("sensitive input", str(error.exception))
+            self.assertTrue(slots.acquire(blocking=False))
+            self.assertTrue(slots.acquire(blocking=False))
+
+    def test_timeout_reaps_real_unresponsive_child(self):
+        from mcp.client import stdio
+        from nexusclass_mcp import client
+
+        children = []
+        start = stdio._create_platform_compatible_process
+
+        async def capture(**kwargs):
+            proc = await start(**kwargs)
+            children.append(proc)
+            return proc
+
+        bad_output = "import time; print('malformed synthetic data', flush=True); time.sleep(30)"
+        stalled = client.SERVER.model_copy(update={"args": ["-I", "-B", "-c", bad_output]})
+        with (
+            patch.object(client, "SERVER", stalled),
+            patch.object(studio_mcp, "TIMEOUT_SECONDS", 1),
+            patch.object(stdio, "_create_platform_compatible_process", capture),
+            self.assertNoLogs("mcp.client.stdio", level="WARNING"),
+        ):
+            with self.assertRaisesRegex(studio_mcp.StudyError, "took longer"):
+                studio_mcp.generate(studio_mcp.settings({"tool": "quiz"}), "A lesson.", None)
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].returncode)
+
+    def test_studio_rate_limit_blocks_retry_before_generation(self):
+        from src.components import dialog_ai_chat as dialog
+
+        class Session(dict):
+            __setattr__ = dict.__setitem__
+
+        chat = Conversation(mcp_tool="quiz")
+        index = chat.question("Quiz", task="A lesson.", mcp=studio_mcp.settings({"tool": "quiz"}))
+        with patch.object(dialog, "st") as ui, patch.object(studio_mcp, "generate") as generate:
+            ui.session_state = Session()
+            for _ in range(10):
+                studio_mcp.reserve_request(ui.session_state)
+            dialog._answer(chat, index, None)
+            generate.assert_not_called()
+            self.assertIn("10 requests", ui.session_state["studio_error"])
+            ui.rerun.assert_called_once()
 
 
 class StudioMcpTests(TestCase):

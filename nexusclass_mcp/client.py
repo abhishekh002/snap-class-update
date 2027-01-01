@@ -1,16 +1,43 @@
 """A small interactive MCP client for learners without a separate AI app."""
 
 import asyncio
+import logging
+import os
 import sys
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
+SCRIPT = Path(__file__).resolve().with_name("server.py")
 SERVER = StdioServerParameters(
-    command=sys.executable, args=["-I", "-B", str(Path(__file__).resolve().with_name("server.py"))]
+    command=sys.executable, args=["-I", "-B", "-X", "utf8", str(SCRIPT)],
+    cwd=SCRIPT.parent, encoding="utf-8",
 )
+
+# A malformed protocol line can appear verbatim in the SDK's parse traceback.
+# Suppress diagnostics only in our own stdio task, including its reader tasks.
+_private_session = ContextVar("nexusclass_private_stdio", default=False)
+logging.getLogger("mcp.client.stdio").addFilter(lambda record: not _private_session.get())
+
+
+@asynccontextmanager
+async def study_session():
+    # The SDK closes stdin, waits for exit and terminates a stuck process tree.
+    # Child diagnostics can contain invalid request values. Keep them out of logs.
+    token = _private_session.set(True)
+    try:
+        with open(os.devnull, "w", encoding="utf-8") as sink:
+            async with stdio_client(SERVER, errlog=sink) as streams, ClientSession(*streams) as session:
+                await session.initialize()
+                yield session
+    finally:
+        _private_session.reset(token)
+
+
 SAMPLE = """Momentum is the product of mass and velocity.
 Acceleration is the rate of change of velocity.
 Velocity is the rate of change of displacement.
@@ -21,7 +48,7 @@ Power is the rate at which work is done."""
 async def request(session, name, **arguments):
     result = await session.call_tool(name, arguments)
     if result.isError:
-        raise ValueError(result.content[0].text)
+        raise ValueError("Check the lesson text, topics and requested limits.")
     return result.structuredContent
 
 
@@ -72,8 +99,7 @@ def show_plan(result):
 
 async def main():
     print("NEXUSCLASS   /   Study tools\nStarting the local MCP server...", flush=True)
-    async with stdio_client(SERVER) as streams, ClientSession(*streams) as session:
-        await session.initialize()
+    async with study_session() as session:
         material, seed = None, 0
         while True:
             print("\n[1] Study notes    [2] Practice quiz    [3] Study plan    [4] Change notes    [0] Exit")
@@ -95,8 +121,8 @@ async def main():
                     minutes = int(input("Minutes per day [30] > ") or 30)
                     show_plan(await request(session, "create_study_plan", topics=topics,
                                             days=days, minutes_per_day=minutes))
-            except ValueError as error:
-                print(f"Check your input. {error}")
+            except ValueError:
+                print("Check the lesson text, topics and requested limits.")
             except (EOFError, KeyboardInterrupt):
                 return
 
