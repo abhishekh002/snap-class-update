@@ -182,6 +182,8 @@ render_help_chat()
             ("How do you prevent cheating?", "teacher", "identity checks"),
             ("Can I use a cheat sheet?", "student", "if your teacher allows it"),
             ("How do I open chat in AI Studio?", None, "Open AI Studio"),
+            ("Where are my notes?", "student", "Course Notes below Live Tests"),
+            ("Where can I find a study partner?", "student", "Study Buddy Matcher below Course Notes"),
             ("How do I get Telegram test alerts?", "student", "Sign in to Student Space"),
             ("How do I stop Telegram messages?", "teacher", "Disconnect Telegram"),
         )

@@ -32,8 +32,10 @@ Use these app details only when relevant.
 - Students use Take Exam or Live Tests, read the instructions, then choose Start live test.
   Exams require screen sharing, camera and microphone access. Teachers can choose Create
   standalone test in Live Tests or create a Live Test from Course Notes.
-- Teachers share Course Notes. Students find them in Learning Hub. AI Studio offers
-  Understand, Notes, Plan and Practice and accepts files under Study Material.
+- In Student Space, open Course Notes for files shared by teachers. Study Buddy Matcher
+  is directly below Course Notes. Select a subject to find classmates and start a challenge.
+  The Grade Impact Simulator is under Enrolled Subjects. Voice profile is in Settings.
+  AI Studio offers Understand, Notes, Plan and Practice and accepts files under Study Material.
 - To join Telegram alerts, sign in to Student Space or Teacher Space. Select Telegram Alerts
   below your name on the dashboard or at the top of this chat. Choose Connect Telegram, then Open Telegram
   and tap Start. Keep the dialog open until it says Telegram connected. The personal link
@@ -94,9 +96,12 @@ def _guide(question: str, role: str | None) -> dict:
                     "You can also select Live Test beside a file in Course Notes."}
         return {"answer": "Choose Take Exam on the home page or open Live Tests in Student Space. "
                 "When the test opens, read the instructions, check the box and select Start live test."}
+    if words & {"buddy", "buddies", "classmates"} or "study partner" in text:
+        return {"answer": "In Student Space, open Study Buddy Matcher below Course Notes. "
+                "Choose a subject to see your classmates and generate a study challenge."}
     if words & {"notes", "note", "slides", "materials", "pdf"}:
-        return {"answer": "Teachers can share files in Course Notes. Students can read them in "
-                "Learning Hub. For a summary, open AI Studio, choose Notes and attach the file."}
+        return {"answer": "Teachers share files in Course Notes. In Student Space, select Course Notes "
+                "below Live Tests. For a summary, open AI Studio, choose Notes and attach the file."}
     if words & {"studio", "flashcards", "practice", "revision"}:
         return {"answer": "Open AI Studio, choose Understand, Notes, Plan or Practice, then type "
                 "your question. You can attach a file under Study Material."}

@@ -57,8 +57,12 @@ def student_dashboard():
     student_id = student["student_id"]
     nav_key = f"student_dashboard_section_{student_id}"
     sections = {
-        "subjects": "Enrolled Subjects", "assessments": "Assessments",
-        "live_tests": "Live Tests", "learning": "Learning Hub", "settings": "Settings",
+        "subjects": "Enrolled Subjects",
+        "assessments": "Assessments",
+        "live_tests": "Live Tests",
+        "course_notes": "Course Notes",
+        "study_buddy": "Study Buddy Matcher",
+        "settings": "Settings",
     }
     if state.get("home_exam_role") == "student":
         state.pop("home_exam_role")
@@ -85,12 +89,13 @@ def student_dashboard():
         with st.container(key="nx_content"):
             with st.container(key="nx_section_title", horizontal=True, vertical_alignment="center"):
                 st.html(render_html("student/title.html", title=sections[section]), width="content")
-                if st.button("Nexus AI Study Hub", key="student_top_ai_btn", type="primary"):
+                ai_label = "Study & Discuss" if section == "course_notes" else "Nexus AI Study Hub"
+                if st.button(ai_label, key="student_top_ai_btn", type="primary"):
                     open_ai_learning_dialog(audience="student")
             if section == "settings":
                 _student_settings(student)
             else:
-                _student_dashboard_sections(student)
+                _student_dashboard_sections(student_id, section)
     render_footer()
 
 
@@ -176,93 +181,32 @@ def _voice_profile(student_id):
             st.error(f"Could not process the recording: {error}")
 
 
-def _student_dashboard_sections(student_data):
-    student_id = student_data["student_id"]
-    main_nav_key = f"student_dashboard_section_{student_id}"
-    hub_nav_key = f"student_learning_section_{student_id}"
-    if hub_nav_key not in st.session_state:
-        st.session_state[hub_nav_key] = "notes"
+def _student_dashboard_sections(student_id, section):
+    if section == "subjects":
+        _enrolled_subjects(student_id)
+        return
 
-    def _student_nav_button(label, section, state_key, active, icon):
-        st.button(
-            label,
-            key=f"student_nav_{state_key}_{section}_{student_id}",
-            icon=icon,
-            type="primary" if active == section else "secondary",
-            width="content",
-            on_click=st.session_state.update, kwargs={state_key: section},
-        )
-
-    section = st.session_state[main_nav_key]
     if section == "live_tests":
         with st.container(key="student_exam_schedule"):
             render_student_live_tests()
         return
 
-    if section == "assessments" or (section == "learning" and st.session_state[hub_nav_key] == "notes"):
+    if section == "study_buddy":
+        subjects = _student_subjects(student_id)
+        if subjects:
+            render_study_buddy_matcher(subjects, student_id)
+        else:
+            st.info("Enroll in a subject to find study partners.")
+        return
+
+    if section in ("assessments", "course_notes"):
         try:
             student_notes = get_notes_for_student(student_id)
         except (APIError, PermissionError, RuntimeError) as error:
             st.error(f"Could not load course notes: {error}")
             student_notes = []
 
-    if st.session_state[main_nav_key] == "learning":
-        learning_subject_nodes = get_students_subjects(student_id)
-        learning_logs = get_student_attendance(student_id)
-        learning_stats = {}
-        for attendance_log in learning_logs:
-            subject_id = attendance_log.get(
-                "subject_id", attendance_log.get("subjects_id")
-            )
-            if subject_id is None:
-                continue
-            stats = learning_stats.setdefault(
-                str(subject_id), {"total": 0, "attended": 0}
-            )
-            stats["total"] += 1
-            if attendance_log.get("is_present"):
-                stats["attended"] += 1
-        subjects_stats_list = []
-        enrolled_subjects_data = []
-        for subject_node in learning_subject_nodes:
-            subject = subject_node.get("subjects")
-            if not subject:
-                continue
-            subject_stats = learning_stats.get(
-                str(subject["subject_id"]), {"total": 0, "attended": 0}
-            )
-            subjects_stats_list.append({
-                "subject_id": subject["subject_id"],
-                "name": subject["name"],
-                "code": subject["subject_code"],
-                "section": subject.get("section", ""),
-                "total": subject_stats["total"],
-                "attended": subject_stats["attended"],
-            })
-            enrolled_subjects_data.append(subject)
-
-        with st.container(key="nx_learning_tabs", horizontal=True):
-            for label, section, icon in [
-                ("Course Notes", "notes", ":material/description:"),
-                ("Grade Impact Simulator", "impact", ":material/monitoring:"),
-                ("Study Buddy Matcher", "buddy", ":material/group:"),
-                ("Voice Profile", "voice", ":material/graphic_eq:"),
-            ]:
-                _student_nav_button(label, section, hub_nav_key, st.session_state[hub_nav_key], icon)
-
-    if st.session_state[main_nav_key] == "learning" and st.session_state[hub_nav_key] == "voice":
-        st.subheader(
-            "Set up voice attendance"
-            if not student_data.get("voice_embedding")
-            else "Update voice profile"
-        )
-        st.write(
-            "Record a short phrase in a quiet place. Your voice profile will be "
-            "saved to this student account."
-        )
-        _voice_profile(student_id)
-
-    if st.session_state[main_nav_key] == "assessments":
+    if section == "assessments":
         try:
             assessments = get_student_dashboard_assessments(
                 student_id, student_notes
@@ -318,28 +262,7 @@ def _student_dashboard_sections(student_data):
                                 "Open this subject's course notes to access the assessment."
                             )
 
-    if st.session_state[main_nav_key] == "subjects":
-        _enrolled_subjects(student_id)
-        return
-
-    if st.session_state[main_nav_key] == "learning" and st.session_state[hub_nav_key] == "impact":
-        if subjects_stats_list:
-            render_gpa_forecaster(subjects_stats_list)
-        else:
-            st.info("Enroll in a subject to use the attendance simulator.")
-
-    if st.session_state[main_nav_key] == "learning" and st.session_state[hub_nav_key] == "buddy":
-        if enrolled_subjects_data:
-            render_study_buddy_matcher(enrolled_subjects_data, student_id)
-        else:
-            st.info("Enroll in a subject to find study partners.")
-
-    if st.session_state[main_nav_key] == "learning" and st.session_state[hub_nav_key] == "notes":
-        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-            st.html(render_html("student/notes.html"), width="content")
-            if st.button("Study & Discuss", icon=":material/auto_awesome:", key="student_notes_ai_btn"):
-                open_ai_learning_dialog(audience="student")
-
+    if section == "course_notes":
         if not student_notes:
             st.info("No study notes have been uploaded yet for your enrolled subjects.")
         else:
@@ -384,9 +307,13 @@ def _student_dashboard_sections(student_data):
                                 )
 
 
+def _student_subjects(student_id):
+    return [node["subjects"] for node in get_students_subjects(student_id) if node.get("subjects")]
+
+
 def _enrolled_subjects(student_id):
     with st.spinner("Loading your enrolled subjects…"):
-        subjects = [node["subjects"] for node in get_students_subjects(student_id) if node.get("subjects")]
+        subjects = _student_subjects(student_id)
         logs = get_student_attendance(student_id)
         try:
             assessments = len(get_student_dashboard_assessments(student_id, get_notes_for_student(student_id))) if subjects else 0
@@ -397,8 +324,12 @@ def _enrolled_subjects(student_id):
         subject_id = str(row.get("subject_id", row.get("subjects_id")))
         if subject_id in histories:
             histories[subject_id].append(row)
+    present_counts = {
+        key: sum(bool(log.get("is_present")) for log in history)
+        for key, history in histories.items()
+    }
     total = sum(len(history) for history in histories.values())
-    attended = sum(bool(log.get("is_present")) for history in histories.values() for log in history)
+    attended = sum(present_counts.values())
     overall = f"{100 * attended / total:.1f}%" if total else "—"
     show_html("student/metrics.html", metrics=[
         ("Total subjects", len(subjects)), ("Overall attendance", overall), ("Assessments", assessments)
@@ -411,12 +342,29 @@ def _enrolled_subjects(student_id):
         st.info("You are not enrolled in any subjects yet.")
         return
 
+    forecast = st.expander(
+        "Grade Impact Simulator", key=f"student_forecast_{student_id}", on_change="rerun"
+    )
+    if forecast.open:
+        stats = []
+        for subject in subjects:
+            key = str(subject["subject_id"])
+            stats.append({
+                "subject_id": subject["subject_id"],
+                "name": subject["name"],
+                "code": subject["subject_code"],
+                "total": len(histories[key]),
+                "attended": present_counts[key],
+            })
+        with forecast:
+            render_gpa_forecaster(stats)
+
     with st.container(key="nx_subjects"):
         for subject in subjects:
             subject_id = subject["subject_id"]
             history = sorted(histories[str(subject_id)], key=lambda row: row.get("logged_at") or "", reverse=True)
             count = len(history)
-            present = sum(bool(log.get("is_present")) for log in history)
+            present = present_counts[str(subject_id)]
             attendance = f"{100 * present / count:.1f}%" if count else "—"
             with st.container(key=f"nx_course_{subject_id}"):
                 show_html("student/subjects.html", subject=subject, history=history,
